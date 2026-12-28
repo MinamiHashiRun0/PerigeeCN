@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows8.0</TargetFramework>
+    <Version>1.1.0.12</Version>
+    <DefineConstants>$(DefineConstants);PGCN_EMBEDDED</DefineConstants>
+    <RootNamespace>ICE</RootNamespace>
+    <AssemblyName>PerigeeCN</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <DebugType>none</DebugType>
+    <NoWarn>CS8618;CS8625;CS8629</NoWarn>
+    <NuGetAudit>false</NuGetAudit>
+    <Hooks Condition="'$(Hooks)'==''">$(APPDATA)\XIVLauncherCN\addon\Hooks\26-12-24-01</Hooks>
+    <Upstream Condition="'$(Upstream)'==''">$(APPDATA)\XIVLauncherCN\installedPlugins\Perigee\1.1.0.0</Upstream>
+    <SourceRoot Condition="'$(SourceRoot)'==''">obj\Localized</SourceRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Bridge\Bridge.cs" />
+    <Compile Include="$(SourceRoot)\**\*.cs" Exclude="$(SourceRoot)\obj\**;$(SourceRoot)\bin\**" />
+    <Reference Include="$(Hooks)\Dalamud*.dll;$(Hooks)\Lumina*.dll;$(Hooks)\FFXIVClientStructs.dll;$(Hooks)\InteropGenerator.Runtime.dll;$(Hooks)\HexaGen.Runtime.dll;$(Hooks)\Newtonsoft.Json.dll;$(Hooks)\Serilog.dll;$(Hooks)\ImGuiScene.dll;$(Hooks)\Microsoft.Extensions.Logging.Abstractions.dll" Exclude="$(Hooks)\Dalamud.Boot.dll" Private="false" />
+    <Reference Include="$(Upstream)\*.dll" Exclude="$(Upstream)\Perigee.dll" Private="true" />
+    <EmbeddedResource Include="..\ICE\Resources\**\*" Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <None Include="..\ICE\Resources\Icon.png" Link="Resources\Icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="PerigeeCN.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,239 @@
+using Dalamud.Interface.Utility;
+using ICE.Utilities.Cosmic_Helper;
+using ICE.Utilities.ImGuiTools;
+using System.Collections.Generic;
+
+namespace ICE.Ui.MainUi.Settings.Settings_Misc;
+
+public static partial class SettingsUi
+{
+    private const string OverlayCategory = "Overlay Window";
+
+    private static readonly Dictionary<uint, string> OverlayClassNames = new()
+    {
+        [8] = "CRP",
+        [9] = "BSM",
+        [10] = "ARM",
+        [11] = "GSM",
+        [12] = "LTW",
+        [13] = "WVR",
+        [14] = "ALC",
+        [15] = "CUL",
+        [16] = "MIN",
+        [17] = "BTN",
+        [18] = "FSH",
+    };
+
+    private static readonly SettingEntry Overlay_AutoOpen = new()
+    {
+        Label = "Auto-Open Overlay",
+        Category = OverlayCategory,
+        Keywords = new[] { "Overlay", "Open", "Auto" },
+        Draw = () =>
+        {
+            var showOverlay = C.ShowOverlay;
+            if (ImGui.Checkbox("Auto-Open Overlay", ref showOverlay))
+            {
+                C.ShowOverlay = showOverlay;
+                C.Save();
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Button("Open Overlay") && !P.overlayWindow.IsOpen)
+                P.overlayWindow.IsOpen = true;
+        }
+    };
+
+    private static readonly SettingEntry Overlay_CogsIcon = Toggle(
+        "Use cogs button instead of home", OverlayCategory,
+        new[] { "Overlay", "Cogs", "Home", "Button", "Icon" },
+        () => C.Overlay_UseCogsIcon,
+        v => C.Overlay_UseCogsIcon = v);
+
+    private static readonly SettingEntry Overlay_ShowSeconds = Toggle(
+        "Show Seconds", OverlayCategory,
+        new[] { "Overlay", "Seconds", "Time" },
+        () => C.ShowSeconds,
+        v => C.ShowSeconds = v);
+
+    private static readonly SettingEntry Overlay_ExpBars = new()
+    {
+        Label = "Show Experience Bars on Overlay",
+        Category = OverlayCategory,
+        Keywords = new[] { "Overlay", "Experience", "Exp", "XP", "Bars", "Maxed" },
+        Draw = () =>
+        {
+            var showExp = C.ShowExpBars;
+            if (ImGui.Checkbox("Show Experience Bars on Overlay", ref showExp))
+            {
+                C.ShowExpBars = showExp;
+                C.Save();
+            }
+
+            if (!showExp)
+                return;
+
+            ImGui.SameLine();
+            var hideWhenMaxed = C.ShowExpBars_HideWhenMaxed;
+            if (ImGui.Checkbox("Until maxed only", ref hideWhenMaxed))
+            {
+                C.ShowExpBars_HideWhenMaxed = hideWhenMaxed;
+                C.Save();
+            }
+        }
+    };
+
+    private static readonly SettingEntry Overlay_InfoPanel = new()
+    {
+        Label = "Overview on Overlay",
+        Category = OverlayCategory,
+        Keywords = new[] { "Overlay", "Overview", "Info", "Information", "Panel", "Moon", "Today", "Red Alert", "Gold", "Progress", "Ungolded", "Critical", "Provisional", "Sequential" },
+        Draw = () =>
+        {
+            var show = C.Overlay_ShowOverview;
+            if (ImGui.Checkbox("Show Overview on overlay", ref show))
+            {
+                C.Overlay_ShowOverview = show;
+                C.Save();
+            }
+            ImGuiEx.HelpMarker("A collapsible section on the overlay, for a quick look:\n" +
+                               "-> Moon today: the best moon for the selected mode's goal (hover for the reason; full comparison in Ui → Moon choice)\n" +
+                               "-> Red Alert: moons with one on or likely soon (hover for every moon)\n" +
+                               "-> Gold Progress: classes golded on all moons (hover for each class)\n" +
+                               "-> What's up on this moon: ungolded missions, golded ones that unlock an ungolded sequential, criticals, provisionals\n" +
+                               "Collapse it to keep it out of the way.");
+        }
+    };
+
+    private static readonly SettingEntry Overlay_Scores = new()
+    {
+        Label = "Score Display",
+        Category = OverlayCategory,
+        Keywords = new[] { "Overlay", "Score", "Class", "Total", "Mastery", "Current" },
+        Draw = () =>
+        {
+            var showClassScore = C.ShowCurrentScore;
+            if (ImGui.Checkbox("Show Current Class Score", ref showClassScore))
+            {
+                C.ShowCurrentScore = showClassScore;
+                C.Save();
+            }
+
+            ImGui.SameLine();
+            var showTotalScore = C.ShowTotalScore;
+            if (ImGui.Checkbox("Show Total Score", ref showTotalScore))
+            {
+                C.ShowTotalScore = showTotalScore;
+                C.Save();
+            }
+
+            ImGui.SameLine();
+            var showMasteryScore = C.ShowMasteryScore;
+            if (ImGui.Checkbox("Show Mastery Score", ref showMasteryScore))
+            {
+                C.ShowMasteryScore = showMasteryScore;
+                C.Save();
+            }
+            ImGuiEx.HelpMarker("Shown on Auxesia only, where mastery builds.");
+        }
+    };
+
+    private static readonly SettingEntry Overlay_AutoResize = new()
+    {
+        Label = "自动调整悬浮窗大小与双列布局", Category = OverlayCategory,
+        Keywords = new[] { "Overlay", "Resize", "Size", "宽度", "分栏", "单列", "阈值" },
+        Draw = () =>
+        {
+            bool auto = C.Overlay_AutoResize;
+            if (ImGui.Checkbox("Auto Resize Overlay", ref auto))
+            {
+                C.Overlay_AutoResize = auto;
+                C.Save();
+            }
+            if (auto)
+            {
+                ImGui.TextDisabled("关闭自动调整后，可拖宽窗口切换双列。");
+                return;
+            }
+            bool enabled = C.CnOverlayResponsive;
+            if (ImGui.Checkbox("宽窗口自动切换双列", ref enabled))
+            {
+                C.CnOverlayResponsive = enabled;
+                C.Save();
+            }
+            if (!enabled) return;
+            var width = Math.Clamp(C.CnOverlayBreakpoint, 400, 1400);
+            ImGui.SetNextItemWidth(160);
+            if (ImGui.SliderInt("双列起始宽度（像素）", ref width, 400, 1400))
+            {
+                C.CnOverlayBreakpoint = Math.Clamp(width, 400, 1400);
+                C.SaveDebounced();
+            }
+            ImGui.TextDisabled($"当前窗口：{P.overlayWindow.LastWidth:0} px ｜ 缩至 {C.CnOverlayBreakpoint - 24} px 以下恢复单列");
+        }
+    };
+
+    private static readonly SettingEntry Overlay_HighlightWeather = Toggle(
+        "Highlight EX+ token weathers", OverlayCategory,
+        new[] { "Overlay", "Highlight", "Weather", "Token", "EX+" },
+        () => C.Overlay_HighlightTokenWeather,
+        v => C.Overlay_HighlightTokenWeather = v);
+
+    private static readonly SettingEntry Overlay_WeatherSelected = Toggle(
+        "Show enabled missions on weather hover", OverlayCategory,
+        new[] { "Overlay", "Weather", "Hover", "Missions", "Enabled", "Selected" },
+        () => C.Overlay_WeatherSelected,
+        v => C.Overlay_WeatherSelected = v);
+
+    private static readonly SettingEntry Overlay_JobFilter = new()
+    {
+        Label = "Filter by current job only",
+        Category = OverlayCategory,
+        Keywords = new[] { "Overlay", "Filter", "Job", "Class", "Current" },
+        Draw = () =>
+        {
+            var filterByCurrentJob = C.Overlay_FilterByCurrentJob;
+            if (ImGui.Checkbox("Filter by current job only", ref filterByCurrentJob))
+            {
+                C.Overlay_FilterByCurrentJob = filterByCurrentJob;
+                C.Save();
+            }
+
+            if (filterByCurrentJob)
+                return;
+
+            var iconSize = 26 * ImGuiHelpers.GlobalScale;
+            const float iconSpacing = 4;
+
+            foreach (var (jobId, name) in OverlayClassNames)
+            {
+                var isSelected = C.Overlay_FilterJobs.Contains(jobId);
+                var icon = isSelected
+                    ? CosmicHelper.ClassInfoDict.TryGetValue(jobId, out var tex) ? tex.JobIcon.GetWrapOrEmpty() : null
+                    : ImGui_Ice.GetGreyscaleJob(jobId);
+
+                if (icon != null && ImGui_Ice.DrawStyledImageButton(icon, new Vector2(iconSize, iconSize), isSelected))
+                {
+                    if (isSelected)
+                        C.Overlay_FilterJobs.Remove(jobId);
+                    else
+                        C.Overlay_FilterJobs.Add(jobId);
+                    C.Save();
+                }
+
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(name);
+
+                ImGui.SameLine(0, iconSpacing);
+            }
+            ImGui.NewLine();
+        }
+    };
+
+    private static readonly SettingEntry Overlay_HudClipping = Toggle(
+        "Disable HUD Clipping", OverlayCategory,
+        new[] { "Overlay", "HUD", "Clipping", "Native", "UI" },
+        () => C.DisableHudClipping,
+        v => C.DisableHudClipping = v,
+        "When enabled, overlays will render over the native UI elements");
+}

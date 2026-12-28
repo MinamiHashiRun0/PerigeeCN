@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit></PropertyGroup>
+  <PropertyGroup><DefineConstants>PGCN_EMBEDDED</DefineConstants></PropertyGroup>
+  <ItemGroup><Compile Include="../Bridge/Bridge.cs" Link="Bridge.cs" /></ItemGroup>
+</Project>

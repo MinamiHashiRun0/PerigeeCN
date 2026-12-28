@@ -1,0 +1,26 @@
+[
+  {
+    "Author": "PerigeeCN",
+    "Name": "Perigee CN",
+    "InternalName": "PerigeeCN",
+    "AssemblyVersion": "1.1.0.12",
+    "ApplicableVersion": "any",
+    "DalamudApiLevel": 15,
+    "LoadPriority": 0,
+    "Punchline": "宇宙探索任务规划与进度管理。",
+    "Description": "非官方中文分支。/perigee 打开。请勿同时启用原版 Perigee、ICE、开发版或独立桥。",
+    "RepoUrl": "https://github.com/MinamiHashiRun0/PerigeeCN",
+    "Tags": [
+      "宇宙探索",
+      "Perigee"
+    ],
+    "DownloadLinkInstall": "https://github.com/MinamiHashiRun0/PerigeeCN/releases/download/v1.1.0.12/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/MinamiHashiRun0/PerigeeCN/releases/download/v1.1.0.12/latest.zip",
+    "DownloadLinkTesting": "https://github.com/MinamiHashiRun0/PerigeeCN/releases/download/v1.1.0.12/latest.zip",
+    "AcceptsFeedback": false,
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "DownloadCount": 0,
+    "LastUpdate": 1798495310
+  }
+]
