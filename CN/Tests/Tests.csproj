@@ -9,4 +9,5 @@
   <ItemGroup><Compile Include="..\..\ICE\CnOverlay.cs" Link="CnOverlay.cs" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\ICE\CnCraftTravel.cs" Link="CnCraftTravel.cs" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\ICE\CnMacroSwitch.cs" Link="CnMacroSwitch.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="..\..\ICE\CnRelic.cs" Link="CnRelic.cs" /></ItemGroup>
 </Project>

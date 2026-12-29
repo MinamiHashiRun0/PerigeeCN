@@ -1,4 +1,4 @@
-﻿using FFXIVClientStructs.FFXIV.Client.Game.WKS;
+using FFXIVClientStructs.FFXIV.Client.Game.WKS;
 using ICE.Utilities.Cosmic_Helper;
 using System.Collections.Generic;namespace ICE.Ui
 {
@@ -47,7 +47,7 @@ using System.Collections.Generic;namespace ICE.Ui
 
             bool MaxStage = XPTable.Where(x => x.Value.NeededXP != 0).Count() == 0;
 
-            var maxRelicStage = CosmicMoonRegistry.GetMaxRelicStage((uint)Svc.ClientState.TerritoryType);
+            var maxRelicStage = CosmicMoonRegistry.HighestMaxRelicStage;
 
             ImGui.Text($"Stage: {stage}");
             if (MaxStage)
@@ -77,6 +77,8 @@ using System.Collections.Generic;namespace ICE.Ui
                     xpType = "V";
                 else if (type.Key == 6)
                     xpType = "VI";
+                else if (type.Key == 7)
+                    xpType = "VII";
                 else
                     xpType = "???";
 

@@ -15,6 +15,7 @@ namespace ICE.Scheduler
             IceLogging.Info($"Player starting job upon pressing the start: {Mission_Settings.SelectedJob}");
             GenericManager.StorePandoraStates();
             Task_Dailies.ResetRun();
+            Task_CheckMissions.ResetResearchGuard();
             MoonTravel.ResetRun();
             if (CosmicHelper.CurrentLunarMission != 0)
                 MoonTravel.SkipAtStart(); // started mid-mission: no travel once it's done

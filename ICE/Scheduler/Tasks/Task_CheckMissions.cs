@@ -61,6 +61,7 @@ namespace ICE.Scheduler.Tasks
                 SchedulerMain.State = IceState.Start;
                 return;
             }
+            if (Mission_Settings.Mode == ModeSelect.RelicMode && C.SelectedMode == ModeSelect.RelicMode && GuardResearch()) return;
 
             P.TaskManager.EnqueueMulti
                 (
@@ -695,6 +696,12 @@ namespace ICE.Scheduler.Tasks
                         }
                         if (urgency.Count() == 0 || urgency.All(x => x.Value <= 0))
                         {
+                            if (C.SelectedMode == ModeSelect.RelicMode)
+                            {
+                                P.TaskManager.Tasks.Clear();
+                                SchedulerMain.State = IceState.Start;
+                                return true;
+                            }
                             IceLogging.Verbose("We seem to be still grinding out relic exp (either by choice or cause someone didn't turnin) so we're going to just assign it to go for maxing exp", tag);
                             foreach (var exp in classInfo.CurrentExp)
                                 urgency[exp.Key] = 1f - (float)exp.Value.Current / exp.Value.Max;

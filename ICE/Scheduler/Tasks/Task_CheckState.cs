@@ -9,6 +9,18 @@ namespace ICE.Scheduler.Tasks
 {
     internal static class Task_CheckState
     {
+        internal static CnRelic.Decision Research(CosmicHelper.ClassInfo info) =>
+            CnRelic.Evaluate(info.Stage_Current, CosmicMoonRegistry.HighestMaxRelicStage,
+                info.CurrentExp.Values.Select(e => (e.Current, e.Needed)));
+
+        private static bool TravelBeforeReport(ModeSelect mode)
+        {
+            if (mode == ModeSelect.RelicMode && C.TurninRelic &&
+                CosmicHelper.Cosmic_ClassInfo().TryGetValue(Mission_Settings.SelectedJob, out var job) &&
+                Research(job) != CnRelic.Decision.Gather) return false;
+            return MoonTravel.TryEnqueueAtStart(mode);
+        }
+
         public static void Enqueue()
         {
 
@@ -144,7 +156,7 @@ namespace ICE.Scheduler.Tasks
                     return false;
                 }
             }
-            else if (MoonTravel.TryEnqueueAtStart(currentMode))
+            else if (TravelBeforeReport(currentMode))
             {
                 // Once per run: Moon today is another moon, so go there first; the state is checked again on arrival.
                 return true;
@@ -628,7 +640,10 @@ namespace ICE.Scheduler.Tasks
                                 IceLogging.Verbose($"Kind [{exp.Key}] | Current: [{exp.Value.Current}] / Needed: [{exp.Value.Needed}] | Max: [{exp.Value.Max}]", tag);
                                 canTurnin &= exp.Value.Current >= exp.Value.Needed;
                             }
-                            TurninRelic = isUpgradable && canTurnin;
+                            TurninRelic = isUpgradable && canTurnin && Research(relicInfo) == CnRelic.Decision.Report;
+                            if (C.SelectedMode == ModeSelect.RelicMode && EzThrottler.Throttle("PG.ReportSnapshot", 3000))
+                                Svc.Log.Info($"[PG研究] 区域={territoryId} 职业={jobId} 阶段={relicInfo.Stage_Current}→{relicInfo.Stage_Next} 提交={TurninRelic} " +
+                                    string.Join(" ", relicInfo.CurrentExp.Select(e => $"{e.Key}:{e.Value.Current}/{e.Value.Needed}")));
                             if (TurninRelic && Mission_Settings.Mode == ModeSelect.DailiesMode && Task_Dailies.DeferRelicTurnin())
                                 TurninRelic = false;
                             IceLogging.Verbose($"Are we expecting to turnin the relic? | [{TurninRelic}]", tag);

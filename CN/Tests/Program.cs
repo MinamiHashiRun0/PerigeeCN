@@ -116,6 +116,22 @@ static class Program {
         Verify(CnOverlay.ProgressWidth(540) is > 151 and < 152);
         Verify(CnOverlay.ProgressWidth(740)==176);
         Console.WriteLine($"PASS: {assertions-before} responsive layout checks");
+        before=assertions;
+        foreach(var stage in new[]{9,14,17,18,19}) Verify(CnRelic.Next(stage,20)==stage+1);
+        Verify(CnRelic.Next(20,20)==20);
+        var e1=new[]{(7900,7900),(7900,7900),(7900,7900),(7900,7900),(3950,3950),(1900,1900)};
+        Verify(CnRelic.Evaluate(17,20,e1)==CnRelic.Decision.Report);
+        Verify(CnRelic.Evaluate(17,20,e1.Append((0,0)))==CnRelic.Decision.Report);
+        e1[5]=(1899,1900);Verify(CnRelic.Evaluate(17,20,e1)==CnRelic.Decision.Gather);
+        Verify(CnRelic.Evaluate(17,20,[])==CnRelic.Decision.Loading);
+        Verify(CnRelic.Evaluate(17,20,[(0,0)])==CnRelic.Decision.Loading);
+        Verify(CnRelic.Evaluate(20,20,[])==CnRelic.Decision.Finished);
+        (uint,int)[] moons=[(1237,9),(1291,14),(1310,17),(1319,20)];
+        Verify(CnRelic.Supply(1310,moons,z=>z==1319)==1319);
+        Verify(CnRelic.Supply(1310,moons,z=>true)==1310);
+        Verify(CnRelic.Supply(1237,moons,z=>z!=1237)==1291);
+        Verify(CnRelic.Supply(1310,moons,z=>false)==0);
+        Console.WriteLine($"PASS: {assertions-before} relic checks");
     }
 }
 }

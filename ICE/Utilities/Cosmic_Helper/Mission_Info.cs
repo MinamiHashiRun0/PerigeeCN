@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using ECommons.GameHelpers;
 using FFXIVClientStructs.FFXIV.Client.Game.WKS;
 using ICE.Utilities.Cosmic_Helper;
@@ -178,11 +178,8 @@ public static partial class CosmicHelper
 
             var score = wks->State.Scores[arrayIndex];
             var currentStage = researchModule->CurrentStages[arrayIndex];
-            // Cap next stage by current hub (Auxesia allows higher than old flat 17).
-            var maxStage = CosmicMoonRegistry.GetMaxRelicStage((uint)Svc.ClientState.TerritoryType);
-            var nextStage = currentStage >= maxStage
-                ? maxStage
-                : (byte)(currentStage + 1);
+            // A moon's local reward tier does not cap Researchingway reports.
+            var nextStage = CnRelic.Next(currentStage, CosmicMoonRegistry.HighestMaxRelicStage);
 
             // Mastery Score. Because ofc it's stored as a fucking item
             var masteryScore = 0;

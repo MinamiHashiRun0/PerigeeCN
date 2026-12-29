@@ -1,6 +1,6 @@
 param(
     [string]$Dotnet = "dotnet",
-    [string]$Hooks = "$env:APPDATA\XIVLauncherCN\addon\Hooks\26-12-24-01",
+    [string]$Hooks = "$env:APPDATA\XIVLauncherCN\addon\Hooks\26-12-29-01",
     [string]$Upstream = "$env:APPDATA\XIVLauncherCN\installedPlugins\Perigee\1.1.0.0"
 )
 $ErrorActionPreference = 'Stop'
@@ -22,7 +22,7 @@ $a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$Upstream\Perigee.dll")
 $b=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$out\PerigeeCN.dll")
 try {
     if(Compare-Object @($a.MainModule.Resources.Name | Where-Object {$_ -notlike '*.mp3'}) $b.MainModule.Resources.Name){throw 'Resource mismatch'}
-    if($b.Name.Name -ne 'PerigeeCN' -or $b.Name.Version.ToString() -ne '1.1.0.12'){throw 'Unexpected build identity'}
+    if($b.Name.Name -ne 'PerigeeCN' -or $b.Name.Version.ToString() -ne '1.1.0.13'){throw 'Unexpected build identity'}
     if(!($b.MainModule.GetType('PerigeeCnBridge.Bridge')) -or (Test-Path "$out\ICE.dll")){throw 'Bridge must be embedded'}
     $plugins=@($b.MainModule.GetTypes()|Where-Object {$_.Interfaces.InterfaceType.FullName -contains 'Dalamud.Plugin.IDalamudPlugin'})
     if($plugins.Count -ne 1 -or $plugins[0].FullName -ne 'ICE.ICE'){throw 'Expected exactly one PG plugin entry point'}

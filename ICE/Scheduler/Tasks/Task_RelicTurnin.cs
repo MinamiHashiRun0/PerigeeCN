@@ -1,4 +1,4 @@
-﻿using ECommons.GameHelpers;
+using ECommons.GameHelpers;
 using ICE.Utilities.Cosmic_Helper;
 using System;
 using System.Collections.Generic;
@@ -12,6 +12,8 @@ namespace ICE.Scheduler.Tasks
     internal class Task_RelicTurnin
     {
         public static uint TurninJob = 0;
+        private static int beforeStage;
+        private static long verifySince;
 
         public static void Enqueue()
         {
@@ -22,15 +24,35 @@ namespace ICE.Scheduler.Tasks
                 new(Relic_PathTo, "Heading to the relic NPC for turnin"),
                 new(TalkToResearchWay, "Talk to researchway"),
                 new(SelectReport, "Selecting Report", Utils.TaskConfig),
-                new(SelectRelicClass, "Selecting the class to turnin on", Utils.TaskConfig)
+                new(SelectRelicClass, "Selecting the class to turnin on", Utils.TaskConfig),
+                new(VerifyResearch, "确认研究阶段已推进")
             );
         }
         public static bool? RegisterJob()
         {
             IceLogging.Verbose("Registering what job to turn in on");
-            TurninJob = (uint)Player.Job;
+            TurninJob = Mission_Settings.SelectedJob;
+            verifySince = 0;
+            if (!CosmicHelper.Cosmic_ClassInfo().TryGetValue(TurninJob, out var info) ||
+                Task_CheckState.Research(info) != CnRelic.Decision.Report || Player.GetLevel((Job)TurninJob) == 0)
+                return Task_CheckMissions.StopResearch("待提交职业或研究数据已改变，已暂停，请核对研究任务。");
+            beforeStage = info.Stage_Current;
+            Svc.Log.Info($"[PG研究] 前往研明威 职业={TurninJob} 阶段={beforeStage}→{info.Stage_Next}");
 
             return true;
+        }
+
+        private static bool? VerifyResearch()
+        {
+            if (verifySince == 0) verifySince = Environment.TickCount64;
+            var info = CosmicHelper.Cosmic_ClassInfo()[TurninJob];
+            if (info.Stage_Current > beforeStage)
+            {
+                Svc.Log.Info($"[PG研究] 提交成功 职业={TurninJob} 阶段={beforeStage}→{info.Stage_Current}");
+                return true;
+            }
+            if (Environment.TickCount64 - verifySince < 10000) return false;
+            return Task_CheckMissions.StopResearch($"{CosmicHelper.GetJobName(TurninJob)}提交后仍未确认第 {beforeStage + 1} 阶段，已停止。请检查待强化工具、任务解锁及研明威对话。");
         }
 
         public static bool? CheckJobSwap()
@@ -78,6 +100,8 @@ namespace ICE.Scheduler.Tasks
             if (NpcData.TryGetNpc(Player.Territory.RowId, NpcData.NpcType.Relic, out var npcEntry))
             {
                 Vector3 randomPos = NpcData.GetRandomPointInCircle(npcEntry.Location_Circle, 0.5f);
+                if (Player.DistanceTo(npcEntry.Location_Npc) < 4f && !Player.Mounted && !Player.IsBusy)
+                    return true;
                 if (!Task_NavmeshMove.Task_NavTo(randomPos, distance: 5, npcLoc: npcEntry.Location_Npc).Value)
                 {
                     if (EzThrottler.Throttle("Repair move message", 1000))

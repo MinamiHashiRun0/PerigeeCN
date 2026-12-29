@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 using ECommons.GameHelpers;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -38,6 +38,10 @@ namespace ICE.Scheduler.Tasks
         public static unsafe bool? HubCheck()
         {
             string tag = "[Hub Return]";
+
+            if (Task_HubActivities.RelicTurnin && NpcData.TryGetNpc(Player.Territory.RowId, NpcData.NpcType.Relic, out var researcher)
+                && Player.DistanceTo(researcher.Location_Npc) < 5f)
+                return PlayerHelper.IsScreenReady();
 
             if (!C.UseHubReturn)
             {

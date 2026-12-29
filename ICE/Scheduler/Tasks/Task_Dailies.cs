@@ -1,4 +1,4 @@
-﻿using ECommons.GameHelpers;
+using ECommons.GameHelpers;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using ICE.Sounds;
 using ICE.Ui.Debug_Tabs.Debug_Ui;
@@ -301,8 +301,7 @@ namespace ICE.Scheduler.Tasks
         internal static uint ReadyRelicJob(IReadOnlySet<uint>? skip = null)
         {
             var info = CosmicHelper.Cosmic_ClassInfo();
-            bool Ready(uint job) => info.TryGetValue(job, out var r) && r.Stage_Current < r.Stage_Next
-                && r.CurrentExp.Count > 0 && r.CurrentExp.All(e => e.Value.Current >= e.Value.Needed);
+            bool Ready(uint job) => info.TryGetValue(job, out var r) && Task_CheckState.Research(r) == CnRelic.Decision.Report;
             var selected = Mission_Settings.SelectedJob;
             if ((skip == null || !skip.Contains(selected)) && Ready(selected))
                 return selected;
