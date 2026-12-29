@@ -13,6 +13,19 @@ public partial class Config
     public bool CnNearbyMacro { get; set; } = false;
     public int CnNearbyRadius { get; set; } = 30;
     public bool CnNearbySight { get; set; } = false;
+    public bool ScEnabled { get; set; }
+    public bool ScNative { get; set; }
+    public bool ScManagePlugins { get; set; } = true;
+    public bool ScManageAutoPress { get; set; } = true;
+    public bool ScOverrideNativeDelay { get; set; }
+    public bool ScNearby { get; set; } = true;
+    public int ScDelayMs { get; set; } = 0;
+    public int ScNearbyMs { get; set; } = 500;
+    public int ScPgMinMs { get; set; } = -1;
+    public int ScPgMaxMs { get; set; } = -1;
+    public int ScPgNearMinMs { get; set; } = -1;
+    public int ScPgNearMaxMs { get; set; } = -1;
+    public bool ScOverlay { get; set; } = true;
 
     public Global_Artisan Artisan_GlobalStandard { get; set; } = new();
     public Global_Artisan Artisan_GlobalExpert { get; set; } = new()

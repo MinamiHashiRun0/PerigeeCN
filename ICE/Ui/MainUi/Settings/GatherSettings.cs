@@ -176,6 +176,16 @@ namespace ICE.Ui.MainUi.Settings
         {
             int maxGp = 1200;
 
+            bool manageGc = C.CnSuspendGatherChill;
+            if (ImGui.Checkbox("PG 运行时临时停用 Gather & Chill", ref manageGc))
+            {
+                C.CnSuspendGatherChill = manageGc;
+                C.Save();
+            }
+            ImGuiEx.HelpMarker("启动 PG 时临时停用整个 GC，停止后只恢复由 PG 停用的 GC。已有 GC 任务运行时停止 PG，不强行打断。关闭此选项会恢复 GC。");
+            ImGui.TextDisabled($"Gather & Chill：{CnGcGuard.Status}");
+            ImGui.Separator();
+
             bool SelfSpiritbondGather = C.SelfSpiritbondGather;
             if (ImGui.Checkbox("Extract Spiritbond on Gather", ref SelfSpiritbondGather))
             {

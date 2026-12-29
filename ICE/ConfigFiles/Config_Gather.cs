@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace ICE.ConfigFiles;
 
@@ -19,6 +19,7 @@ public partial class Config
     public int FoodMinRank { get; set; } = 0; // 0=all, 1=D+, 2=C+, 3=B+, 4=A+, 5=Ex+, 6=Ex+ only
     public int GatherFanSectionSize { get; set; } = 360;
     public bool Gather_NoNav { get; set; } = false;
+    public bool CnSuspendGatherChill { get; set; } = true;
 
     public List<GatherProfile> GatherSettings { get; set; } = new()
     {

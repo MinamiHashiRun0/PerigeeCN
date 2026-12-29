@@ -1,4 +1,4 @@
-﻿using Dalamud.Interface;
+using Dalamud.Interface;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility.Raii;
 using ECommons.GameHelpers;
@@ -257,14 +257,14 @@ public static unsafe partial class CosmicHelper
                     if (C.MissionConfig[id].CraftSettings.TryGetValue(craft.Key, out var recipeConfig))
                     {
                         bool globalArtisan = recipeConfig.UseGlobal;
-                        bool supportedArtisan = P.Artisan.UpdatedArtisan();
+                        bool supportedArtisan = C.ScEnabled || P.Artisan.UpdatedArtisan();
 
                         ImGui.TableSetColumnEnabled(1, !globalArtisan);
                         ImGui.TableSetColumnEnabled(2, !globalArtisan);
 
                         ImGui.TableNextRow();
                         ImGui.TableSetColumnIndex(0);
-                        if (ImGui.Checkbox("Use Global Artisan Settings", ref globalArtisan))
+                        if (ImGui.Checkbox(C.ScEnabled ? "使用全局耗材设置" : "Use Global Artisan Settings", ref globalArtisan))
                         {
                             recipeConfig.UseGlobal = globalArtisan;
                             C.Save();
@@ -393,6 +393,8 @@ public static unsafe partial class CosmicHelper
                         ImGui.AlignTextToFramePadding();
                         ImGui.Text($"{craft.Value.ItemName}");
 
+                        if (!C.ScEnabled)
+                        {
                         ImGui.TableNextColumn();
                         ImGui.Text("Solver");
 
@@ -491,6 +493,7 @@ public static unsafe partial class CosmicHelper
 
                         #endregion
 
+                        }
                         #region Durability + Food
 
                         ImGui.TableNextRow();
@@ -708,7 +711,7 @@ public static unsafe partial class CosmicHelper
                         #region ActionUsage
 
                         var actionInfo = mission.TemporaryAction;
-                        if (actionInfo.ActionId != 0)
+                        if (actionInfo.ActionId != 0 && !C.ScEnabled)
                         {
                             ImGui.TableNextRow();
                             ImGui.TableSetColumnIndex(0);

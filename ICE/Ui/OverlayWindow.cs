@@ -70,6 +70,11 @@ namespace ICE.Ui
             SelectableSidebar.AutoSelectMoonUpdate(C.AutoSelectMoon);
 
             MissionDetails();
+            if (C.ScEnabled && C.ScOverlay && CnScCraft.Active)
+            {
+                ImGui.TextWrapped($"SC ｜ {CnScCraft.Status}");
+                if (AddonHelper.IsAddonActive("Synthesis")) ImGui.TextWrapped(CnScLink.Advice());
+            }
 
             bool showRelic = ShowRelicProgress();
             bool hasProgress = showRelic || C.ShowCurrentScore || C.ShowTotalScore ||

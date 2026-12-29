@@ -1,4 +1,5 @@
 using Dalamud.Game.ClientState.Conditions;
+using MissionRank = FFXIVClientStructs.FFXIV.Client.Game.WKS.WKSMissionModule.MissionRank;
 using ECommons.GameHelpers;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -21,7 +22,7 @@ namespace ICE.Scheduler.Tasks
 
         private static unsafe bool? CheckMaterials()
         {
-            if (P.Artisan.IsBusy())
+            if (!C.ScEnabled && P.Artisan.IsBusy())
             {
                 if (EzThrottler.Throttle("Waiting for artisan to finish making macro's...", 3000))
                     IceLogging.Debug("Waiting for artisan to finish making macros");
@@ -41,7 +42,7 @@ namespace ICE.Scheduler.Tasks
             var itemId = mainCraft.ItemId;
 
             var gatherProfileId = C.MissionConfig[id].GProfileId;
-            var dualCraftAmount = 3;
+            var dualCraftAmount = C.ScEnabled ? 1 : 3;
 
             if (missionConfig.TurninGoal == TurninState.Gold)
             {
@@ -66,6 +67,18 @@ namespace ICE.Scheduler.Tasks
                 var materialItemId = requiredItem.Key;
                 var amountNeeded = requiredItem.Value;
 
+                if (C.ScEnabled && materialItemId == crateId && PlayerHelper.GetItemCount(crateId, out var left) && left < amountNeeded)
+                {
+                    P.TaskManager.Tasks.Clear();
+                    if (Task_CheckScore.CurrentRank() is MissionRank.Bronze or MissionRank.Silver or MissionRank.Gold)
+                        SchedulerMain.State = IceState.TurninMission;
+                    else
+                    {
+                        IceLogging.ChatError("联合任务货箱不足，已暂停。", "[PG/SC]");
+                        SchedulerMain.DisablePlugin();
+                    }
+                    return true;
+                }
                 if (materialItemId == crateId && PlayerHelper.GetItemCount(crateId, out var crateAmount) && crateAmount == 0)
                 {
                     // This means we've ran out of crates. Going to just exit out and abandon
@@ -78,10 +91,10 @@ namespace ICE.Scheduler.Tasks
                 {
                     if (PlayerHelper.GetItemCount(itemId, out var mainItemCount) && mainItemCount < dualCraftAmount)
                     {
-                        amountNeeded = amountNeeded * dualCraftAmount;
+                        amountNeeded *= C.ScEnabled ? Math.Max(1, dualCraftAmount - mainItemCount) : dualCraftAmount;
                     }
 
-                    if (PlayerHelper.GetItemCount(materialItemId, out var gatherAmount) && gatherAmount < amountNeeded)
+                    if ((!C.ScEnabled || materialItemId != crateId) && PlayerHelper.GetItemCount(materialItemId, out var gatherAmount) && gatherAmount < amountNeeded)
                     {
                         // We don't have enough to craft. So going to actually exit out and enter the gathering state.
                         IceLogging.Info("We don't have enough to craft the dual class item, so proceeding to gather");
@@ -121,6 +134,11 @@ namespace ICE.Scheduler.Tasks
                 return false;
             }
 
+            if (C.ScEnabled)
+            {
+                CnScCraft.Enqueue(true);
+                return true;
+            }
             // Perigee: send this mission's solver settings to Artisan first, as the normal craft task does (ICE skipped
             // this for dual-class missions, so Artisan used whatever solver it had used last).
             P.Artisan.CheckArtisanSettings((ushort)mainCraft.RecipeId, id, mainCraft.ExpertCraft, Mission_Settings.Mode == ModeSelect.LevelMode);
@@ -145,6 +163,7 @@ namespace ICE.Scheduler.Tasks
             }
         }
 
+        internal static void ScGather() => P.TaskManager.Enqueue(() => CheckGatheringState(), "SC 联合任务补采");
         private static unsafe bool? CheckGatheringState()
         {
             string handle = "[Task_DualClass | Check Gather State]";
@@ -478,10 +497,10 @@ namespace ICE.Scheduler.Tasks
                         // Currently, silver needs x2 of the items
                         itemAmount = 2;
                     }
-                    if (PlayerHelper.GetItemCount(mainCraft.ItemId, out var craftAmount) && craftAmount >= itemAmount)
+                    if (PlayerHelper.GetItemCount(mainCraft.ItemId, out var craftAmount) && (C.ScEnabled || craftAmount >= itemAmount))
                     {
                         // Anything extra after we initial crafts, really just want to only craft x1
-                        itemAmount = 1;
+                        itemAmount = C.ScEnabled ? Math.Max(1, itemAmount - craftAmount) : 1;
                     }
                     if (EzThrottler.Throttle("Item Multiplier Amount", 5000))
                     {

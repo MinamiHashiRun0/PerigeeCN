@@ -78,6 +78,14 @@ public sealed partial class ICE : IDalamudPlugin
         // Never migrate ICE's legacy config when using its compatibility name.
         EzConfig.PluginConfigDirectoryOverride = "PerigeeCN";
         config = EzConfig.Init<Config>();
+        if (config.ScPgMinMs < 0 || config.ScPgMaxMs < 0 || config.ScPgNearMinMs < 0 || config.ScPgNearMaxMs < 0)
+        {
+            if (config.ScPgMinMs < 0 || config.ScPgMaxMs < 0)
+                (config.ScPgMinMs, config.ScPgMaxMs) = CnScGate.DefaultRange(config.ScDelayMs);
+            if (config.ScPgNearMinMs < 0 || config.ScPgNearMaxMs < 0)
+                (config.ScPgNearMinMs, config.ScPgNearMaxMs) = CnScGate.DefaultRange(config.ScNearbyMs);
+            config.SaveDebounced();
+        }
         if (!config.CnSlimLayoutMigrated)
         {
             if (config.CnOverlayBreakpoint == 560 || (!config.CnCompactLayoutMigrated && config.CnOverlayBreakpoint == 760))
@@ -160,6 +168,12 @@ public sealed partial class ICE : IDalamudPlugin
 
     private void Tick(object _)
     {
+        if (SchedulerMain.State == IceState.Idle || !C.CnSuspendGatherChill) CnGcGuard.Tick(false);
+        if (SchedulerMain.State == IceState.Idle)
+        {
+            if (CnScCraft.Active) CnScCraft.Reset();
+            CnCraftGuard.Poll(false);
+        }
         CnNearby.Tick();
         var zone = (uint)Svc.ClientState.TerritoryType;
         if (overlayVisibility.Update(Svc.ClientState.IsLoggedIn, Player.Available, zone,
@@ -176,7 +190,7 @@ public sealed partial class ICE : IDalamudPlugin
                 CosmicHelper.Task_UpdateRelicMissionInfo();
             }
             PlayerHandlers.Tick();
-            if (SchedulerMain.State != IceState.Idle)
+            if (SchedulerMain.State != IceState.Idle && CnCraftGuard.Poll(true) && (!C.CnSuspendGatherChill || CnGcGuard.Tick(true)))
                 SchedulerMain.Tick();
             WeatherForecastHandler.Tick();
             Utilities.Dailies.DailiesDoneTracker.Tick();
@@ -222,6 +236,7 @@ public sealed partial class ICE : IDalamudPlugin
 
     private void OnTerritoryChange(uint TerritoryId)
     {
+        if (CnScCraft.Active) SchedulerMain.DisablePlugin();
         CnNearby.Stop();
         CnFishing.Stop();
         // The first valid framework tick handles overlay visibility, including hot reload.
@@ -237,6 +252,9 @@ public sealed partial class ICE : IDalamudPlugin
 
     public void Dispose()
     {
+        GenericHelpers.Safe(CnScCraft.Reset);
+        GenericHelpers.Safe(() => { CnCraftGuard.Poll(false, disposing:true); });
+        GenericHelpers.Safe(() => { CnGcGuard.Tick(false, disposing: true); });
 #if PGCN_EMBEDDED
         GenericHelpers.Safe(bridge.Dispose);
 #endif

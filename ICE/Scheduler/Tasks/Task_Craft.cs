@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -12,6 +12,12 @@ namespace ICE.Scheduler.Tasks
     {
         public static void Enqueue()
         {
+            if (C.ScEnabled)
+            {
+                Task_CheckScore.Enqueue();
+                CnScCraft.Enqueue(false);
+                return;
+            }
             // Artisan can't craft mounted (e.g. a run started right after a moon trip or ride was stopped).
             P.TaskManager.Enqueue(() => DismountFirst(), "Dismounting before crafting");
             if (P.Artisan.IsBusy())

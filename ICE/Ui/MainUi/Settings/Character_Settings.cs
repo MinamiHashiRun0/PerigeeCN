@@ -265,13 +265,99 @@ namespace ICE.Ui.MainUi.Settings
         // -------------------------------------------------------------------------
         // Artisan Settings
         // -------------------------------------------------------------------------
+        private static void EngineSettings()
+        {
+            ImGui.TextUnformatted("制作引擎");
+            bool locked = SchedulerMain.State != IceState.Idle || CnCraftGuard.Changing || CnCraftGuard.InCraft;
+            using (ImRaii.Disabled(locked))
+            {
+                if (ImGui.RadioButton("Artisan", !C.ScEnabled)) { C.ScEnabled=false; C.Save(); }
+                ImGui.SameLine();
+                if (ImGui.RadioButton("SirenCraft", C.ScEnabled)) { C.ScEnabled=true; C.Save(); }
+                bool manage = C.ScManagePlugins;
+                if (ImGui.Checkbox("运行时临时停用另一制作插件，结束后恢复", ref manage)) { C.ScManagePlugins=manage; C.Save(); }
+                if (C.ScEnabled)
+                {
+                    if (ImGui.RadioButton("PG 执行 SC 建议", !C.ScNative)) { C.ScNative=false; C.Save(); }
+                    ImGui.SameLine();
+                    if (ImGui.RadioButton("SC 原生按技能", C.ScNative)) { C.ScNative=true; C.Save(); }
+                    bool autoPress=C.ScManageAutoPress;
+                    if (ImGui.Checkbox("按执行模式自动切换 SC 自动按技能，停止后恢复", ref autoPress)) { C.ScManageAutoPress=autoPress; C.Save(); }
+                }
+            }
+            if (locked) ImGui.TextDisabled("停止 PG 并退出制作后可切换引擎。");
+            if (!C.ScEnabled) return;
+            ImGui.TextWrapped(CnScLink.CanStart(out var reason) ? "SirenCraft 已就绪 · 每次仅制作一件" : reason);
+            if (C.ScManageAutoPress) ImGui.TextDisabled((CnScLink.ManagingPress ? "已接管：" : "启动时：") + (C.ScNative ? "开启 SC 自动按技能" : "关闭 SC 自动按技能"));
+            bool show = C.ScOverlay;
+            if (ImGui.Checkbox("在悬浮窗显示 SC 建议与执行状态",ref show)) { C.ScOverlay=show; C.Save(); }
+            if (C.ScNative)
+            {
+                using (ImRaii.Disabled(locked))
+                {
+                    bool change=C.ScOverrideNativeDelay;
+                    if (ImGui.Checkbox("临时指定 SC 原生间隔（每件开工前应用）", ref change)) { C.ScOverrideNativeDelay=change; C.Save(); }
+                }
+            }
+            else
+            {
+                bool auto=C.ScNearby;
+                if (ImGui.Checkbox("按附近玩家切换 PG 技能延迟", ref auto)) { C.ScNearby=auto; C.Save(); }
+            }
+            if (C.ScNative && C.ScOverrideNativeDelay)
+            {
+                int delay=C.ScDelayMs;
+                ImGui.SetNextItemWidth(190);
+                if (ImGui.SliderInt("SC 技能间隔（毫秒）",ref delay,0,CnScLink.SliderMaxMs))
+                { C.ScDelayMs=Math.Clamp(delay,0,CnScLink.MaxMs); C.SaveDebounced(); }
+            }
+            if (!C.ScNative)
+            {
+                void DrawRange(bool near)
+                {
+                    int low = near ? C.ScPgNearMinMs : C.ScPgMinMs;
+                    int high = near ? C.ScPgNearMaxMs : C.ScPgMaxMs;
+                    ImGui.PushID(near ? "PGNearRange" : "PGBaseRange");
+                    ImGui.TextUnformatted(near ? "有人时（毫秒）" : C.ScNearby ? "无人时（毫秒）" : "PG 技能间隔（毫秒）");
+                    ImGui.SetNextItemWidth(118);
+                    bool changed = ImGui.InputInt("下限",ref low,10,100);
+                    if (changed) high = Math.Max(low,high);
+                    ImGui.SameLine(); ImGui.SetNextItemWidth(118);
+                    if (ImGui.InputInt("上限",ref high,10,100)) { low=Math.Min(low,high); changed=true; }
+                    ImGui.PopID();
+                    if (!changed) return;
+                    low=Math.Clamp(low,0,CnScLink.MaxMs); high=Math.Clamp(high,low,CnScLink.MaxMs);
+                    if (near) (C.ScPgNearMinMs,C.ScPgNearMaxMs)=(low,high);
+                    else (C.ScPgMinMs,C.ScPgMaxMs)=(low,high);
+                    C.SaveDebounced();
+                }
+                DrawRange(false);
+                if (C.ScNearby) DrawRange(true);
+                ImGui.TextDisabled("每步在上下限之间随机取值，范围 0–10000 ms。上下限相同时固定延迟。");
+            }
+            if (!C.ScNative && C.ScNearby)
+            {
+                int radius=C.CnNearbyRadius;
+                ImGui.SetNextItemWidth(190);
+                if (ImGui.SliderInt("检测半径（米）",ref radius,1,100)) { C.CnNearbyRadius=Math.Clamp(radius,1,100); C.SaveDebounced(); }
+                bool sight=C.CnNearbySight;
+                if (ImGui.Checkbox("仅统计视线无遮挡的玩家",ref sight)) { C.CnNearbySight=sight; C.Save(); }
+                ImGui.TextWrapped(CnNearby.Status);
+            }
+            ImGui.TextWrapped("PG 负责开工、耗材和交纳。关闭自动切换时，请在 /sirencraft 手动匹配按键模式。制作中停止 PG 会等当前制作结束后再恢复开关。");
+            ImGui.Separator();
+        }
+
         private static void ArtisanSettingsV2(CharacterOverride? ov)
         {
-            ImGuiEx.IconWithText(FontAwesomeIcon.Wrench, "Global Artisan Settings");
+            if (ov == null) EngineSettings();
+            ImGuiEx.IconWithText(FontAwesomeIcon.Wrench, C.ScEnabled ? "制作耗材设置" : "Global Artisan Settings");
             ImGui.Dummy(new Vector2(0, 5));
 
             if (ov == null)
             {
+                if (!C.ScEnabled)
+                {
                 var nearby = C.CnNearbyMacro;
                 if (ImGui.Checkbox("根据附近玩家切换 Artisan 模拟宏延迟", ref nearby))
                 {
@@ -295,6 +381,7 @@ namespace ICE.Ui.MainUi.Settings
                     }
                     ImGui.TextUnformatted(CnNearby.Status);
                     ImGui.TextWrapped("仅在 PG 运行且当前为生产职业时生效。持续 2 秒无人符合条件后关闭，停止时恢复原开关。遮挡按场景碰撞估算，不代表对方镜头视野；判断不确定时保持开启。");
+                }
                 }
                 var exConsumables = C.Perigee_ExConsumables;
                 if (ImGui.Checkbox("Use the Expert food and medicine on all EX / EX+ missions", ref exConsumables))
@@ -444,6 +531,8 @@ namespace ICE.Ui.MainUi.Settings
                     }
 
                     #region Solver Row
+                    if (!C.ScEnabled)
+                    {
                     ImGui.TableNextRow();
                     ImGui.TableSetColumnIndex(0);
                     ImGui.AlignTextToFramePadding();
@@ -491,7 +580,8 @@ namespace ICE.Ui.MainUi.Settings
                     }
                     #endregion
 
-                    bool supportedArtisan = P.Artisan.UpdatedArtisan();
+                    }
+                    bool supportedArtisan = C.ScEnabled || P.Artisan.UpdatedArtisan();
                     if (supportedArtisan)
                     {
                         #region Food Row

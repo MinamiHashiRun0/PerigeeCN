@@ -17,7 +17,8 @@ namespace ICE.Ui.MainUi.HelpFolder
 
             ImGui.Separator();
             ImGuiEx.IconWithText(FontAwesomeIcon.Hammer, "Crafting");
-            HasPlugin("https://love.puni.sh/ment.json", "Artisan");
+            if (C.ScEnabled) HasPlugin("https://raw.githubusercontent.com/extrant/DalamudPlugins/main/pluginmaster.json", "SirenCraft");
+            else HasPlugin("https://love.puni.sh/ment.json", "Artisan");
 
             ImGui.Separator();
             ImGuiEx.IconWithText(FontAwesomeIcon.Feather, "Gathering");

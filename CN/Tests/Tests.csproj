@@ -10,4 +10,8 @@
   <ItemGroup><Compile Include="..\..\ICE\CnCraftTravel.cs" Link="CnCraftTravel.cs" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\ICE\CnMacroSwitch.cs" Link="CnMacroSwitch.cs" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\ICE\CnRelic.cs" Link="CnRelic.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="..\..\ICE\CnGcLease.cs" Link="CnGcLease.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="..\..\ICE\CnScGate.cs" Link="CnScGate.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="..\..\ICE\CnScMaterials.cs" Link="CnScMaterials.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="..\..\ICE\CnScRepeat.cs" Link="CnScRepeat.cs" /></ItemGroup>
 </Project>

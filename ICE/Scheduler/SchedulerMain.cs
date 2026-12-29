@@ -8,6 +8,13 @@ namespace ICE.Scheduler
     {
         internal static bool EnablePlugin()
         {
+            if (State != Idle) return false;
+            if (C.ScEnabled && (CnCraftGuard.InCraft || !CnScLink.CanStart(out _)))
+            {
+                CnScLink.CanStart(out var reason);
+                IceLogging.ChatError(CnCraftGuard.InCraft ? "请先结束当前制作，再启动 PG。" : reason, "[PG/SC]");
+                return false;
+            }
             State = Start;
             IceLogging.Info($"Setting State to: {State} / Enabling Plugin");
             Mission_Settings.SelectedJob = (uint)Player.Job;
@@ -29,8 +36,11 @@ namespace ICE.Scheduler
             CnFishing.Stop();
             IceLogging.Debug("Stopping the plugin state", "[Schedular - Disable Plugin]");
             State = IceState.Idle;
+            CnGcGuard.Tick(false);
             Mission_Settings.StopAfterHub = false;
             P.TaskManager.Abort();
+            CnScCraft.Reset();
+            CnCraftGuard.Poll(false);
             MoonTravel.Cancel();
             GenericManager.RestorePandoraStates();
             if (P.Navmesh.Installed)
@@ -53,7 +63,7 @@ namespace ICE.Scheduler
         {
             if (FishingPastTimer())
                 return;
-            if (GoldOutOfReach())
+            if (!CnScCraft.Active && GoldOutOfReach())
             {
                 P.TaskManager.Abort();
                 Task_AbandonMission.ForceAbandon = true;
