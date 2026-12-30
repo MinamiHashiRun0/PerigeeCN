@@ -1,0 +1,5 @@
+Release entry point: CN/publish.ps1 (build + tests + deployment).
+Fixed local plugin directory: D:\File\FFXIV\Plugins\PerigeeCN
+Use -VerifyOnly to compare existing build output without deploying. Do not deploy during gameplay.
+License review: Perigee v1.1.0.0 LICENSE and README specify GPL v3; ICE/ICE.csproj says GPL-3.0-or-later.
+Perigee commit 6378c3c changed the project metadata from AGPL-3.0-or-later; the inherited LICENSE is GPL v3. Confirm permissions on inherited code and dependencies before external release. Retain attribution, dates, notices and matching buildable source.

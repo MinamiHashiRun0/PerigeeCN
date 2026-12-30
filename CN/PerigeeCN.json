@@ -1,13 +1,12 @@
 {
-  "Author": "PerigeeCN",
-  "Name": "Perigee CN",
-  "InternalName": "PerigeeCN",
-  "AssemblyVersion": "2.0.0.5",
+  "Author": "HeyKupo / ICE contributors / CN local fork",
+  "Name": "Perigee CN（内置 ICE 兼容）",
+  "InternalName": "ICE",
+  "AssemblyVersion": "2.0.1.2",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "LoadPriority": 0,
-  "Punchline": "宇宙探索任务规划与进度管理。",
-  "Description": "非官方中文分支。/perigee 打开。请勿同时启用原版 Perigee、ICE、开发版或独立桥。",
-  "RepoUrl": "https://github.com/MinamiHashiRun0/PerigeeCN",
-  "Tags": ["宇宙探索", "Perigee"]
+  "Punchline": "宇宙探索规划与任务管理，支持空天姬或 AutoHook。",
+  "Description": "非官方本地分支。/perigee 打开。内置 ICE 兼容接口，启用前停用原版 ICE、独立桥及原版 Perigee。钓鱼插件只启用一个。沿用 PerigeeCN 配置。GPLv3。",
+  "Tags": ["宇宙探索", "Perigee", "MissFisher"]
 }

@@ -1,4 +1,4 @@
-﻿namespace ICE.ConfigFiles;
+namespace ICE.ConfigFiles;
 
 /// <summary>Perigee's own settings that don't belong to Dailies (Config_Dailies) or the conditions module
 /// (Config_Conditions). Kept out of ICE's config files so upstream changes merge cleanly; moving a setting between
@@ -18,4 +18,7 @@ public partial class Config
 
     /// <summary>Perigee: Relic Grind picks the class as the Dailies relic perk does (RelicClass); off → the class you start on.</summary>
     public bool Perigee_RelicPickClass { get; set; } = true;
+
+    /// <summary>Perigee: write gathering skill decisions, throttle waits and UseAction calls to the log for timing diagnosis.</summary>
+    public bool Perigee_GatherActionLog { get; set; } = false;
 }

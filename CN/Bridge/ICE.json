@@ -1,0 +1,11 @@
+{
+  "InternalName": "ICE",
+  "Name": "Perigee CN - ICE Bridge",
+  "Author": "Perigee CN local fork",
+  "Description": "空天姬兼容桥，转发 ICE 接口到 PerigeeCN，不运行原版 ICE，不读写其配置。必须停用原版 ICE。",
+  "Punchline": "Perigee CN 的 ICE 兼容接口，非原版 ICE。",
+  "AssemblyVersion": "1.0.0.0",
+  "ApplicableVersion": "any",
+  "DalamudApiLevel": 15,
+  "LoadPriority": 0
+}

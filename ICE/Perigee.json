@@ -1,0 +1,28 @@
+{
+  "Author": "HeyKupo",
+  "Name": "Perigee",
+  "Punchline": "Plans and runs your Cosmic Exploration day: efficiency through prediction, not brute force.",
+  "Description": "Built on Ice's Cosmic Exploration (ICE). Adds:\n• Dailies mode: today's Stellar Successes in three missions across every class, toward your own per-character priorities.\n• Gold Completion across all classes at once: rare windows and Red Alerts first, soul crystal classes prioritized.\n• Forecasts for Red Alerts, weather and timed-mission windows, and Mech Ops.\n• A recommended moon for every mode, with travel and hops between moons.\n• An overlay overview with Gold Progress per class.\n\nDon't run it alongside ICE. GPLv3. /perigee opens the main window.",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "cosmic exploration",
+    "moon",
+    "relic",
+    "cosmic tools",
+    "gold",
+    "stellar successes",
+    "dailies",
+    "leveling",
+    "cosmocredits",
+    "moon credits",
+    "lunar credits",
+    "missions",
+    "crafting",
+    "gathering",
+    "automation",
+    "red alerts",
+    "fishing"
+  ],
+  "RepoUrl": "https://github.com/HeyKupo/Perigee",
+  "IconUrl": "https://raw.githubusercontent.com/HeyKupo/Perigee/heykupo/ICE/images/icon.png"
+}

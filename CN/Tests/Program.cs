@@ -205,6 +205,39 @@ static class Program {
         Verify(!CnScRepeat.Eligible(37962,37962,true,false,false,false,true));
         Verify(!CnScRepeat.Eligible(37962,37962,true,false,false,true,false));
         Console.WriteLine($"PASS: {assertions-before} repeat checks");
+        before=assertions;
+        const string route="前往锻铁匠、烹调师、采矿工的任务地点";
+        const string prompt="要前往锻铁匠、烹调师、采矿工的 紧急探索任务地点吗？";
+        Verify(CnRedTravel.IsMenu(route) && CnRedTravel.IsConfirm(prompt,route));
+        Verify(!CnRedTravel.IsConfirm(prompt,"前往刻木匠的任务地点"));
+        Verify(!CnRedTravel.IsConfirm("确定要提交研究数据吗？"));
+        Verify(!CnRedTravel.IsMenu("取消"));
+        foreach(var fade in new[]{false,true}){
+            var trip=new CnRedTravel();
+            bool Check(long time,CnRedTravel.Action expected,bool npc=true,bool site=false,bool busy=false,bool talk=false,bool menu=false,bool yes=false,bool ready=true)
+                => trip.Tick(time,npc,site,ready,busy,talk,menu,yes)==expected;
+            Verify(Check(0,CnRedTravel.Action.Wait));Verify(Check(400,CnRedTravel.Action.Interact));
+            Verify(Check(850,CnRedTravel.Action.Talk,talk:true));Verify(Check(1224,CnRedTravel.Action.Select,menu:true));
+            Verify(Check(1377,CnRedTravel.Action.Wait,yes:true));Verify(Check(1574,CnRedTravel.Action.Confirm,yes:true));
+            Verify(Check(1700,CnRedTravel.Action.Wait,yes:true));Verify(Check(2543,CnRedTravel.Action.Wait,ready:!fade));
+            Verify(Check(2892,CnRedTravel.Action.Wait,menu:true));Verify(Check(2916,CnRedTravel.Action.Wait,yes:true));
+            Verify(Check(3100,CnRedTravel.Action.Wait,false,true,busy:true));Verify(Check(4200,CnRedTravel.Action.Wait,false,true,talk:true));
+            Verify(Check(5000,CnRedTravel.Action.Wait,false,true));Verify(Check(5799,CnRedTravel.Action.Wait,false,true));
+            Verify(Check(5800,CnRedTravel.Action.Arrived,false,true));
+        }
+        var stuck=new CnRedTravel(0);stuck.Tick(0,true,false,true,false,false,false,false);
+        Verify(stuck.Tick(500,true,false,true,true,false,false,true)==CnRedTravel.Action.Confirm);
+        foreach (var ms in new long[]{501,1666,2039,2499,3499,3500,4500,10000,30000})
+            Verify(stuck.Tick(ms,true,false,true,false,false,false,false)==CnRedTravel.Action.Wait);
+        Verify(stuck.Tick(30501,true,false,true,false,false,false,false)==CnRedTravel.Action.Stop);
+        var instant=new CnRedTravel(0);
+        Verify(instant.Tick(0,true,false,true,false,false,false,false)==CnRedTravel.Action.Interact);
+        Verify(instant.Tick(500,true,false,true,true,false,false,true)==CnRedTravel.Action.Confirm);
+        Verify(instant.Tick(600,false,true,true,false,false,false,false)==CnRedTravel.Action.Wait);
+        Verify(instant.Tick(3499,false,true,true,false,false,false,false)==CnRedTravel.Action.Wait);
+        Verify(instant.Tick(3500,false,true,true,false,false,false,false)==CnRedTravel.Action.Wait);
+        Verify(instant.Tick(4300,false,true,true,false,false,false,false)==CnRedTravel.Action.Arrived);
+        Console.WriteLine($"PASS: {assertions-before} Red Alert travel checks");
     }
 }
 }

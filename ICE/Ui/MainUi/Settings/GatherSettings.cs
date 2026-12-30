@@ -341,6 +341,18 @@ namespace ICE.Ui.MainUi.Settings
                 "I swear on cuthulu's name if you enable this then ask \"Why it don't work\"" +
                 "You'll be banned by the shadow realm");
 
+            bool gatherActionLog = C.Perigee_GatherActionLog;
+            if (ImGui.Checkbox("记录收藏品采集动作调试日志", ref gatherActionLog))
+            {
+                C.Perigee_GatherActionLog = gatherActionLog;
+                C.Save();
+            }
+            ImGui.SameLine();
+            ImGui_Ice.IconWithTooltip(FontAwesomeIcon.QuestionCircle,
+                "开启后在日志中记录收藏品采集技能的动作与状态：GP、耐久、收藏价值、技能选择、每帧 GetActionStatus、提交抑制和实际 UseAction 调用时刻。" +
+                "同时记录采集收藏品、打开提纯和确认提纯按钮的可用/调用时刻，按钮日志标签为 [PG采集按钮]。" +
+                "普通非收藏品采集动作保持原版，不受此调优改动影响。默认关闭。");
+
             ImGui.Separator();
 
             if (ImGui.BeginTable("Gathering Profile Settings", 2, ImGuiTableFlags.SizingFixedFit))

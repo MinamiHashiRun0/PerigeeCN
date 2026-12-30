@@ -1264,7 +1264,7 @@ namespace ICE.Scheduler.Tasks
                 P.TaskManager.InsertMulti
                     (
                         new(() => DestinationPathing(redAlertNpc.Location_Circle), "Traveling to the Red Alert NPC"),
-                        new(() => TravelToRedAlertNpc(redAlertNpc, missionId), "Interacting + Traveling Via RedAlert NPC"),
+                        new(RedAlertTrip(redAlertNpc, missionId), "Interacting + Traveling Via RedAlert NPC"),
                         new(() => DestinationPathing(destination, waitForBusy, distance), "Pathing to our destination: Red Alert")
                     );
             }
@@ -1281,7 +1281,7 @@ namespace ICE.Scheduler.Tasks
                     (
                         new(() => Task_Repair.HubCheck(), "Returning back to hub"),
                         new(() => DestinationPathing(redAlertNpc.Location_Circle), "Traveling to the Red Alert NPC"),
-                        new(() => TravelToRedAlertNpc(redAlertNpc, missionId), "Interacting + Traveling Via RedAlert NPC"),
+                        new(RedAlertTrip(redAlertNpc, missionId), "Interacting + Traveling Via RedAlert NPC"),
                         new(() => DestinationPathing(destination, waitForBusy, distance), "Pathing to our destination: Red Alert")
                     );
             }
@@ -1374,106 +1374,6 @@ namespace ICE.Scheduler.Tasks
                     IceLogging.Info("We've reached our destination!", tag);
                     return true;
                 }
-            }
-
-            return false;
-        }
-        private static unsafe bool? TravelToRedAlertNpc(NpcData.NPCInfo redAlertNpc, uint missionId)
-        {
-            string tag = "Travel: Via RedAlert NPC";
-
-            IceLogging.Verbose("Travel via Npc commenced", tag);
-            var criticalKey = CosmicHelper.SheetMissionDict[missionId].Critical_MapKey;
-
-            if (GatheringUtil.CriticalSpots.TryGetValue(criticalKey, out var criticalInfo))
-            {
-                if (Player.DistanceTo(redAlertNpc.Location_Circle) < 5)
-                {
-                    if (EzThrottler.Throttle("Close enough log"))
-                        IceLogging.Verbose("Close enough to npc to travel", tag);
-
-                    if (C.Delay_Aethernet)
-                    {
-                        int delay = random.Next(1999, 6001);
-                        if (EzThrottler.Throttle("Delay for npc travel", delay))
-                        {
-                            randomCounter += 1;
-                        }
-
-                        if (randomCounter < 2)
-                        {
-                            if (EzThrottler.Throttle("Wait for random encounter"))
-                                IceLogging.Verbose("Waiting for the random timer to fully randomize");
-
-                            return false;
-                        }
-                    }
-
-                    if (GenericHelpers.TryGetAddonMaster<SelectString>(out var selectString) && selectString.IsAddonReady)
-                    {
-                        if (EzThrottler.Throttle("Selecting teleport option"))
-                        {
-                            IceLogging.Verbose($"Selecting Option: {criticalInfo.NpcSelector} for mission: {missionId}", tag);
-                            selectString.Entries[criticalInfo.NpcSelector].Select();
-                        }
-                    }
-                    else if (GenericHelpers.TryGetAddonMaster<SelectYesno>(out var yesNo) && yesNo.IsAddonReady)
-                    {
-                        if (EzThrottler.Throttle("Selecting yes"))
-                            yesNo.Yes();
-                    }
-                    else if (GenericHelpers.TryGetAddonMaster<Talk>(out var talk) && talk.IsAddonReady)
-                    {
-                        if (EzThrottler.Throttle("Clicking on talk", 100))
-                        {
-                            talk.Click();
-                        }
-                    }
-                    else
-                    {
-                        // Perigee: after "Yes" the teleport plays out right here (cast, fade, zone-in); interacting
-                        // again during it spams "can't do that now" errors. Wait until the screen is ready and idle.
-                        if (!PlayerHelper.IsScreenReady() || PlayerHelper.CustomIsBusy)
-                            return false;
-
-                        if (EzThrottler.Throttle("Log Message"))
-                            IceLogging.Verbose("Should be interacting here...", tag);
-
-                        var npc = Svc.Objects.Where(x => x.BaseId == redAlertNpc.NpcId).FirstOrDefault();
-                        if (npc != null)
-                        {
-                            if (Player.Mounted || Player.IsJumping)
-                            {
-                                Utils.Dismount();
-                                return false;
-                            }
-
-                            if (EzThrottler.Throttle("Target + Interact"))
-                            {
-                                Utils.TargetgameObject(npc);
-                                Utils.InteractWithObject(npc);
-                            }
-
-                            return false;
-                        }
-                    }
-                }
-                else if (Player.DistanceTo(criticalInfo.WorldCords) < 75)
-                {
-                    if (!PlayerHelper.IsScreenReady())
-                        return false;
-                    else
-                    {
-                        randomCounter = 0;
-                        IceLogging.Info("We've reached the red alert destination, need to just do the final pathing", tag);
-                        return true;
-                    }
-                }
-            }
-            else
-            {
-                randomCounter = 0;
-                return true;
             }
 
             return false;

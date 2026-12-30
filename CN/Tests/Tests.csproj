@@ -14,4 +14,5 @@
   <ItemGroup><Compile Include="..\..\ICE\CnScGate.cs" Link="CnScGate.cs" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\ICE\CnScMaterials.cs" Link="CnScMaterials.cs" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\ICE\CnScRepeat.cs" Link="CnScRepeat.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="..\..\ICE\CnRedTravel.cs" Link="CnRedTravel.cs" /></ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using ECommons.GameHelpers;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -65,10 +65,158 @@ namespace ICE.Scheduler.Tasks
 
         private static int GatherDelayThrottle = 0;
         private static Random random = new();
+        private const string GatherActionLogTag = "[PG采集动作]";
+        private static string _gatherPressedKey = "";
+        private static long _gatherPressedAt;
+        private static int _gatherPressedVersion = -1;
+        private static string _gatherFailedKey = "";
+        private static long _gatherFailedAt;
+        private const string GatherButtonLogTag = "[PG采集按钮]";
+        private const int ButtonFallbackMs = 1000;
+        private static uint _gatherItemButtonId;
+        private static long _gatherItemButtonAt;
+        private static bool _gatherItemPending;
+        private static long _openSelectorButtonAt;
+        private static bool _openSelectorPending;
+        private static long _purifyButtonAt;
+        private static bool _purifyPending;
+        private static long _openHudButtonAt;
+        private static bool _openHudPending;
+
+        private static void LogGatherButton(string button, string details)
+        {
+            if (!C.Perigee_GatherActionLog)
+                return;
+            IceLogging.Info(
+                $"tick={Environment.TickCount64} button={button} {details} busy={Player.IsBusy} " +
+                $"animationLocked={Player.IsAnimationLocked} occ39={Svc.Condition[ConditionFlag.Occupied39]} " +
+                $"execGather={Svc.Condition[ConditionFlag.ExecutingGatheringAction]}",
+                GatherButtonLogTag);
+        }
+        private static long _gatherStateLogAt;
+        private static string _gatherStateLogSig = "";
+        private static long _gatherSuppressedAt;
+        private static string _gatherSuppressedKey = "";
+        private static string _gatherDecisionSig = "";
+        private static int _gatherDecisionVersion;
+
+        private static void UpdateGatherDecisionState(string signature)
+        {
+            if (signature == _gatherDecisionSig)
+                return;
+            _gatherDecisionSig = signature;
+            _gatherDecisionVersion++;
+        }
+
+        private static void LogGatherState(string details)
+        {
+            if (!C.Perigee_GatherActionLog)
+                return;
+
+            long now = Environment.TickCount64;
+            if (details == _gatherStateLogSig && now - _gatherStateLogAt < 250)
+                return;
+
+            _gatherStateLogSig = details;
+            _gatherStateLogAt = now;
+            IceLogging.Info($"tick={now} {details}", GatherActionLogTag);
+        }
+
+        private static void LogGatherSuppressed(string reason, ActionType actionType, uint actionId, string actionName, uint status)
+        {
+            if (!C.Perigee_GatherActionLog)
+                return;
+
+            long now = Environment.TickCount64;
+            string key = $"{actionName}|{reason}|{status}";
+            if (key == _gatherSuppressedKey && now - _gatherSuppressedAt < 250)
+                return;
+
+            _gatherSuppressedKey = key;
+            _gatherSuppressedAt = now;
+            IceLogging.Info(
+                $"tick={now} 等待 {reason} action={actionName} id={actionId} type={actionType} status={status} " +
+                $"animationLocked={Player.IsAnimationLocked} executingGather={Svc.Condition[ConditionFlag.ExecutingGatheringAction]} " +
+                $"busy={Player.IsBusy}",
+                GatherActionLogTag);
+        }
+
+        /// <summary>
+        /// Match SirenCraft's precise dispatch: poll the native action status every frame and press only on the
+        /// first frame where both recast and casting checks return zero. A decision is submitted once; a changed
+        /// collectable state (including consecutive uses of the same skill) becomes a new decision.
+        /// </summary>
+        private static unsafe bool TryUseGatherAction(ActionType actionType, uint actionId, string actionName)
+        {
+            var actionManager = ActionManager.Instance();
+            if (actionManager == null)
+                return false;
+
+            string key = $"{actionType}:{actionId}";
+            long now = Environment.TickCount64;
+            uint status = actionManager->GetActionStatus(
+                actionType, actionId, checkRecastActive: true, checkCastingActive: true);
+
+            bool sameDecision = _gatherPressedKey == key && _gatherPressedVersion == _gatherDecisionVersion;
+            if (sameDecision && now - _gatherPressedAt < 3000)
+            {
+                LogGatherSuppressed($"本决策已提交，等待结算 status={status}", actionType, actionId, actionName, status);
+                return true;
+            }
+
+            if (Player.IsAnimationLocked || !PlayerHelper.IsScreenReady())
+            {
+                LogGatherSuppressed("动画锁未解除或画面未就绪", actionType, actionId, actionName, status);
+                return false;
+            }
+
+            if (status != 0)
+            {
+                LogGatherSuppressed("GetActionStatus 非0，等待最早可用帧", actionType, actionId, actionName, status);
+                return false;
+            }
+
+            if (_gatherFailedKey == key && now - _gatherFailedAt < 1000)
+            {
+                LogGatherSuppressed("上次 UseAction 返回 false，退避 1000ms", actionType, actionId, actionName, status);
+                return false;
+            }
+
+            bool sent = actionManager->UseAction(actionType, actionId);
+            if (sent)
+            {
+                _gatherPressedKey = key;
+                _gatherPressedAt = now;
+                _gatherPressedVersion = _gatherDecisionVersion;
+                _gatherFailedKey = "";
+            }
+            else
+            {
+                _gatherFailedKey = key;
+                _gatherFailedAt = now;
+            }
+
+            if (C.Perigee_GatherActionLog)
+            {
+                IceLogging.Info(
+                    $"tick={now} 调用 action={actionName} id={actionId} type={actionType} status={status} sent={sent} " +
+                    $"animationLocked={Player.IsAnimationLocked} executingGather={Svc.Condition[ConditionFlag.ExecutingGatheringAction]} " +
+                    $"busy={Player.IsBusy} gp={PlayerHelper.GetGp()}",
+                    GatherActionLogTag);
+            }
+
+            return sent;
+        }
 
         public static bool? GatherInteractV2()
         {
             string tag = "Gather: Gather Interacting";
+            if (_gatherItemPending &&
+                (Svc.Condition[ConditionFlag.ExecutingGatheringAction] ||
+                 (GenericHelpers.TryGetAddonMaster<GatheringMasterpiece>("GatheringMasterpiece", out var pendingCollectable) && pendingCollectable.IsAddonReady)))
+            {
+                _gatherItemPending = false;
+            }
 
             bool CheckDelay()
             {
@@ -118,11 +266,22 @@ namespace ICE.Scheduler.Tasks
                         if (reduceItems || (collectableItem))
                         {
                             // We need to find an item where it's a collectable so we can just initiate the gathering window
-                            var item = gather.GatheredItems.Where(x => x.IsCollectable).FirstOrDefault();
+                            var item = gather.GatheredItems.Where(x => x.IsCollectable && x.IsEnabled).FirstOrDefault();
                             if (item != null)
                             {
-                                if (EzThrottler.Throttle("Collectable item select"))
+                                long now = Environment.TickCount64;
+                                if (_gatherItemButtonId != item.ItemID)
                                 {
+                                    _gatherItemButtonId = item.ItemID;
+                                    _gatherItemButtonAt = 0;
+                                    _gatherItemPending = false;
+                                }
+
+                                if (!_gatherItemPending || now - _gatherItemButtonAt >= ButtonFallbackMs)
+                                {
+                                    LogGatherButton("CollectableItem", $"item={item.ItemID} name=\"{item.ItemName}\" enabled={item.IsEnabled} retry={now - _gatherItemButtonAt}ms");
+                                    _gatherItemButtonAt = now;
+                                    _gatherItemPending = true;
                                     item.Gather();
                                     Mission_Settings.Collectable_BuffCount = GatheringUtil.CollectStandardCharges();
                                     IceLogging.Debug($"Gathering {item.ItemName} for collectability");
@@ -199,6 +358,7 @@ namespace ICE.Scheduler.Tasks
                 }
                 else
                 {
+                    _gatherItemPending = false;
                     IceLogging.Verbose("Currently executing a gathering action, waiting patiently", tag);
                     GatherDelayThrottle = 0;
                     return true;
@@ -206,6 +366,9 @@ namespace ICE.Scheduler.Tasks
             }
             else
             {
+                _gatherItemPending = false;
+                _gatherItemButtonId = 0;
+                _gatherItemButtonAt = 0;
                 GreaterReachCount = 0;
                 HadGreaterReach = false;
                 GatherDelayThrottle = 0;
@@ -216,6 +379,7 @@ namespace ICE.Scheduler.Tasks
         }
         public static unsafe void CollectableGather(GatheringMasterpiece collectable)
         {
+            _gatherItemPending = false;
             var integrity = collectable.CurrentIntegrity;
             var collect_Current = collectable.CurrentCollectability;
             var collect_Max = collectable.MaxCollectability;
@@ -234,6 +398,18 @@ namespace ICE.Scheduler.Tasks
             }
             bool isStuck = _lastCollectProgress != DateTime.MinValue
                         && (DateTime.Now - _lastCollectProgress).TotalSeconds > 5;
+            bool hasScrutiny = PlayerHelper.HasStatusId(3911);
+            uint charges = GatheringUtil.CollectStandardCharges();
+            UpdateGatherDecisionState(
+                $"collectable|{Mission_Settings.item_collectableId}|{collect_Current}|{integrity}|{hasScrutiny}|{charges}|{isStuck}");
+            if (C.Perigee_GatherActionLog)
+            {
+                LogGatherState(
+                    $"state=collectable item={Mission_Settings.item_collectableId} cur={collect_Current}/{collect_Max} high={collect_highGrade} " +
+                    $"integrity={integrity}/{collectable.TotalIntegrity} gp={playerGp} missingDur={missingDur} stuck={isStuck} " +
+                    $"buff3911={hasScrutiny} charges={charges} occ39={Svc.Condition[ConditionFlag.Occupied39]} " +
+                    $"anim={Player.IsAnimationLocked} execGather={Svc.Condition[ConditionFlag.ExecutingGatheringAction]} busy={Player.IsBusy}");
+            }
 
             if (integrity > 1 && collect_Current < collect_highGrade && !isStuck)
             {
@@ -245,7 +421,7 @@ namespace ICE.Scheduler.Tasks
 
                     if (currentCharge != 0 && (currentCharge >= Mission_Settings.Collectable_BuffCount || (config.TurninGoal == TurninState.Gold && isMaster)))
                     {
-                        ActionManager.Instance()->UseAction(ActionType.GeneralAction, 27);
+                        TryUseGatherAction(ActionType.GeneralAction, 27, "CollectorsHigh");
                     }
                     else if (CanUseCollectableAction("Scrutiny"))
                     {
@@ -290,14 +466,12 @@ namespace ICE.Scheduler.Tasks
                 // if we've gotten this far, that means we're in a state that we should just be collecting
                 if (collectable.CurrentIntegrity == 1 && CanUseCollectableAction("BonusIntegrityChance", missingDur))
                 {
-                    if (EzThrottler.Throttle("Integrity bonus"))
-                        UseCollectableAction("BonusIntegrityChance");
+                    UseCollectableAction("BonusIntegrityChance");
                 }
 
                 else if (CanUseCollectableAction("BonusIntegrity", collectable.CurrentIntegrity == 1))
                 {
-                    if (EzThrottler.Throttle("Integrity bonus"))
-                        UseCollectableAction("BonusIntegrity");
+                    UseCollectableAction("BonusIntegrity");
                 }
                 else
                 {
@@ -847,11 +1021,8 @@ namespace ICE.Scheduler.Tasks
             var actionId = collectorBuffs[action].ClassAction[jobId];
             if (EzThrottler.Throttle("Log Message for Collectable Action"))
                 IceLogging.Verbose($"Checking for action usage: {actionId} | {action}");
-            if (EzThrottler.Throttle("Using Action Buff", 500))
-            {
-                IceLogging.Verbose($"Attempting to use collectable buff: [{actionId}] {action}");
-                ActionManager.Instance()->UseAction(ActionType.Action, actionId);
-            }
+            IceLogging.Verbose($"Attempting to use collectable buff: [{actionId}] {action}");
+            TryUseGatherAction(ActionType.Action, actionId, action);
         }
         public static unsafe void UseCollectableAction(string action)
         {
@@ -862,11 +1033,8 @@ namespace ICE.Scheduler.Tasks
             if (EzThrottler.Throttle("Log Message for Collectable Action"))
                 IceLogging.Verbose($"Checking for action usage: {actionId} | {action}");
 
-            if (EzThrottler.Throttle("Using Action Buff", 100))
-            {
-                IceLogging.Verbose($"Attempting to use collectable action: [{actionId}] {action}");
-                ActionManager.Instance()->UseAction(ActionType.Action, actionId);
-            }
+            IceLogging.Verbose($"Attempting to use collectable action: [{actionId}] {action}");
+            TryUseGatherAction(ActionType.Action, actionId, action);
         }
         public static bool? CheckReduceMission()
         {
@@ -887,6 +1055,7 @@ namespace ICE.Scheduler.Tasks
         {
             if (Svc.Condition[ConditionFlag.Occupied39])
             {
+                _purifyPending = false;
                 IceLogging.Info("We're currently desynthing an item, continuing on to wait to stop", "[Task Gather: Reducing Item Check]");
                 return true;
             }
@@ -908,21 +1077,42 @@ namespace ICE.Scheduler.Tasks
                 // We have items to desynth! Time to check and see which window we need to interact with... or just wait. 
                 if (GenericHelpers.TryGetAddonByName<AtkUnitBase>("PurifyItemSelector", out var desynthWindow) && desynthWindow->IsReady)
                 {
-                    if (EzThrottler.Throttle("Desynthing the item"))
+                    _openSelectorPending = false;
+                    _openHudPending = false;
+                    long now = Environment.TickCount64;
+                    if (!Player.IsBusy && !Player.IsAnimationLocked &&
+                        (!_purifyPending || now - _purifyButtonAt >= ButtonFallbackMs))
                     {
-                        if (!Player.IsBusy)
-                            ECommons.Automation.Callback.Fire(desynthWindow, true, 12, 0);
+                        LogGatherButton("PurifyConfirm", $"window=PurifyItemSelector callback=12 retry={now - _purifyButtonAt}ms");
+                        _purifyButtonAt = now;
+                        _purifyPending = true;
+                        ECommons.Automation.Callback.Fire(desynthWindow, true, 12, 0);
                     }
                 }
                 else if (GenericHelpers.TryGetAddonMaster<WKSMissionInfomation>("WKSMissionInfomation", out var missionInfo) && missionInfo.IsAddonReady)
                 {
-                    if (EzThrottler.Throttle("Opening the desynth window"))
+                    _openHudPending = false;
+                    var openButton = missionInfo.StellerReductionButton;
+                    long now = Environment.TickCount64;
+                    if (openButton != null && openButton->IsEnabled && !Player.IsAnimationLocked &&
+                        (!_openSelectorPending || now - _openSelectorButtonAt >= ButtonFallbackMs))
+                    {
+                        LogGatherButton("OpenPurify", $"window=WKSMissionInfomation enabled={openButton->IsEnabled} retry={now - _openSelectorButtonAt}ms");
+                        _openSelectorButtonAt = now;
+                        _openSelectorPending = true;
                         missionInfo.StellerReduction();
+                    }
                 }
                 else if (GenericHelpers.TryGetAddonMaster<WKSHud>("WKSHud", out var moonHud) && moonHud.IsAddonReady)
                 {
-                    if (EzThrottler.Throttle("Opening the moon hud"))
+                    var hudButton = moonHud.StellerMissionsButton;
+                    long now = Environment.TickCount64;
+                    if (hudButton != null && hudButton->IsEnabled && !Player.IsAnimationLocked &&
+                        (!_openHudPending || now - _openHudButtonAt >= ButtonFallbackMs))
                     {
+                        LogGatherButton("OpenMissionHud", $"window=WKSHud enabled={hudButton->IsEnabled} retry={now - _openHudButtonAt}ms");
+                        _openHudButtonAt = now;
+                        _openHudPending = true;
                         moonHud.Mission();
                     }
                 }
