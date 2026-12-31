@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Conditions;
 using ECommons.GameHelpers;
 using FFXIVClientStructs.FFXIV.Client.Game.WKS;
 using ICE.Utilities.Cosmic_Helper;
@@ -48,6 +48,7 @@ namespace ICE.Scheduler.Tasks
         public static unsafe bool? Fish()
         {
             string tag = "[Task_Check Score: Fish]";
+            if (Task_Fishing.FinishIfMissionEnded()) return true;
             var currentMission = CosmicHelper.CurrentLunarMission;
 
             if (EzThrottler.Throttle("Fish Score Check Throttle"))

@@ -39,9 +39,32 @@ namespace ICE.Scheduler.Tasks
         private static int StartedFishing = 0;
         private static int SafetyThrottle = 0;
 
+        /// <summary>
+        /// The mission can end outside PG's turn-in flow (for example MissFisher auto-submit, timeout,
+        /// or manual abandonment). Leave the fishing loop immediately and let the normal id==0
+        /// TurninMission path perform completion bookkeeping.
+        /// </summary>
+        public static bool FinishIfMissionEnded()
+        {
+            if (CosmicHelper.CurrentLunarMission != 0)
+                return false;
+
+            CnFishing.Stop();
+            StartedFishing = 0;
+            SafetyThrottle = 0;
+            BaitCounter = 0;
+            collectableCounter = 0;
+            if (EzThrottler.Throttle("Fishing mission ended externally", 1000))
+                IceLogging.Info("Current fishing mission has ended (mission id 0). Leaving fishing and running completion.", "[Fishing: Mission Ended]");
+            SchedulerMain.State = IceState.TurninMission;
+            P.TaskManager.Tasks.Clear();
+            return true;
+        }
+
         private static unsafe bool? FishCheckV2()
         {
             string handle = "Fishing Task: State Check";
+            if (FinishIfMissionEnded()) return true;
             if (!CnFishing.Check()) return true;
             if (Svc.Condition[ConditionFlag.Fishing])
             {
@@ -171,6 +194,7 @@ namespace ICE.Scheduler.Tasks
 
         private static unsafe bool? FishingCheck()
         {
+            if (FinishIfMissionEnded()) return true;
             if (!CnFishing.AutoOnly) return FishCheckV2();
             if (_fishingDebug == null)
             {
@@ -319,6 +343,7 @@ namespace ICE.Scheduler.Tasks
         private static int collectableCounter = 0;
         private static unsafe bool? FinishFishing()
         {
+            if (FinishIfMissionEnded()) return true;
             if (!CnFishing.Check()) return true;
             if (!Svc.Condition[ConditionFlag.Fishing])
             {
