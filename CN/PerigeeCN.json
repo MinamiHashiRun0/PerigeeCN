@@ -1,8 +1,8 @@
 {
   "Author": "HeyKupo / ICE contributors / CN local fork",
   "Name": "Perigee CN（内置 ICE 兼容）",
-  "InternalName": "ICE",
-  "AssemblyVersion": "2.0.1.2",
+  "InternalName": "PerigeeCN",
+  "AssemblyVersion": "2.0.1.3",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "LoadPriority": 0,
