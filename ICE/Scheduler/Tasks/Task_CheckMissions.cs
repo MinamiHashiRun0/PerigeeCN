@@ -986,10 +986,20 @@ namespace ICE.Scheduler.Tasks
             P.TaskManager.Enqueue(() => (bool?)CorrectJobTab(job), "Dailies: selecting the class tab");
             P.TaskManager.Enqueue(() => { Insert_GrabMissionTask(missionId); return (bool?)true; }, "Dailies: queueing the grab");
         }
-        private static void Insert_GrabMissionTask(uint missionId)
+        private static void Insert_GrabMissionTask(uint missionId, uint chosenJob = 0)
         {
             P.TaskManager.Tasks.Clear();
             string tag = "Grab Mission";
+            if (chosenJob != 0)
+            {
+                if (!CosmicHelper.SheetMissionDict.TryGetValue(missionId, out var selectedMission) ||
+                    !selectedMission.Jobs.Contains(chosenJob) ||
+                    Player.GetLevel((Job)chosenJob) < selectedMission.Level)
+                {
+                    AbortGrabSelection(missionId, $"invalid Gold choice: chosenJob={chosenJob}");
+                    return;
+                }
+            }
 
             // Extract materia between missions if spiritbond is ready and next mission is not EX+
             if (C.SelfSpiritbondGather && Task_Spiritbond.IsSpiritbondReadyAny())
@@ -1037,28 +1047,65 @@ namespace ICE.Scheduler.Tasks
                 }
             }
 
-            P.TaskManager.EnqueueMulti
-                (
-                    // Perigee: GP before setting off (what's known now: live on a gatherer, else the last estimate), and
-                    // again at the accept, after the class change, when it's readable.
-                    new(() => GpWait.ReadyToAccept(missionId, beforeTravel: true), "Perigee: waiting for GP to refill"),
-                    new(() => CheckForMovementRequired(missionId), "Checking to see if we need to move to mission"),
-                    new(() => Mission_ChangeJob(missionId), "Changing to correct job for mission"),
-                    new(() => GpWait.ReadyToAccept(missionId), "Perigee: waiting for GP to refill"),
-                    new(() => GrabMission(missionId), "Grabbing mission to initate")
+            if (chosenJob != 0)
+            {
+                Mission_Settings.SelectedJob = chosenJob;
+                P.TaskManager.EnqueueMulti
+                    (
+                        new(() => Mission_ChangeJob(missionId, chosenJob), "Changing to chosen Gold job"),
+                        new(() => WaitForChosenJobGp(missionId, chosenJob, beforeTravel: true), "Perigee: target-job GP before setting off"),
+                        new(() => CheckForMovementRequired(missionId), "Perigee: travelling with the chosen job equipped"),
+                        new(() => WaitForChosenJobGp(missionId, chosenJob, beforeTravel: false), "Perigee: target-job GP at the mission"),
+                        new(() => PrepareMissionForGrab(missionId, chosenJob), "Verifying chosen job, mission tab and mission visibility"),
+                        new(() => GrabMission(missionId, chosenJob), "Grabbing mission with the verified chosen job")
+                    );
+            }
+            else
+            {
+                P.TaskManager.EnqueueMulti
+                    (
+                        // Non-Gold callers keep their original order and table-first job selection.
+                        new(() => GpWait.ReadyToAccept(missionId, beforeTravel: true), "Perigee: waiting for GP to refill"),
+                        new(() => CheckForMovementRequired(missionId), "Checking to see if we need to move to mission"),
+                        new(() => Mission_ChangeJob(missionId), "Changing to correct job for mission"),
+                        new(() => GpWait.ReadyToAccept(missionId), "Perigee: waiting for GP to refill"),
+                        new(() => GrabMission(missionId), "Grabbing mission to initate")
                 );
+            }
         }
-        private static bool? Mission_ChangeJob(uint missionId)
+        private static bool? WaitForChosenJobGp(uint missionId, uint chosenJob, bool beforeTravel)
+        {
+            if ((uint)Player.Job != chosenJob)
+                return AbortGrabSelection(missionId, $"job changed while waiting for GP: chosenJob={chosenJob} actualJob={(uint)Player.Job}");
+            return GpWait.ReadyToAccept(missionId, beforeTravel, chosenJob);
+        }
+        private static bool? Mission_ChangeJob(uint missionId, uint chosenJob = 0)
         {
             IceLogging.Verbose("Starting to change job");
 
             var mission = CosmicHelper.SheetMissionDict[missionId];
-            var jobId = mission.Jobs.First();
+            var jobId = chosenJob != 0 && mission.Jobs.Contains(chosenJob) ? chosenJob : mission.Jobs.First();
 
             if ((uint)Player.Job == jobId)
+            {
+                if (chosenJob != 0) _jobChangeMission = 0;
                 return true;
+            }
             else
             {
+                if (chosenJob != 0)
+                {
+                    long now = Environment.TickCount64;
+                    if (_jobChangeMission != missionId || _jobChangeJob != jobId)
+                    {
+                        _jobChangeMission = missionId;
+                        _jobChangeJob = jobId;
+                        _jobChangeSince = now;
+                        IceLogging.Info($"job change start mission={missionId} targetJob={jobId} actualJob={(uint)Player.Job}", "[Check Missions: Change Job]");
+                    }
+                    if (now - _jobChangeSince > JobChangeTimeoutMs)
+                        return AbortGrabSelection(missionId, $"job change timeout: targetJob={jobId} actualJob={(uint)Player.Job}");
+                }
                 if (EzThrottler.Throttle("Swapping to job for mission"))
                 {
                     GearsetHandler.TaskClassChange((Job)jobId);
@@ -1232,7 +1279,9 @@ namespace ICE.Scheduler.Tasks
         }
         private static int retryCheck = 0;
 
-        private static bool? GrabMission(uint missionId, bool reroll = false)
+        private static bool? GrabMission(uint missionId, bool reroll = false) => GrabMission(missionId, 0, reroll);
+
+        private static bool? GrabMission(uint missionId, uint chosenJob, bool reroll = false)
         {
             string tag = "[Check Missions: Grab Mission]";
             RerollMissionId = reroll ? missionId : 0;
@@ -1266,6 +1315,13 @@ namespace ICE.Scheduler.Tasks
             }
             else
             {
+                if (chosenJob != 0 &&
+                    ((uint)Player.Job != chosenJob || AgentWKSMissionEx.SelectedJobId() != (int)chosenJob))
+                {
+                    return AbortGrabSelection(
+                        missionId,
+                        $"grab guard mismatch: chosenJob={chosenJob} actualJob={(uint)Player.Job} selectedTabJob={AgentWKSMissionEx.SelectedJobId()}");
+                }
                 if (GenericHelpers.TryGetAddonMaster<WKSMission>("WKSMission", out var missionInfo) && missionInfo.IsAddonReady)
                 {
                     List<uint> viableMissions = new();
@@ -1299,6 +1355,8 @@ namespace ICE.Scheduler.Tasks
                     }
                     else
                     {
+                        if (chosenJob != 0)
+                            return AbortGrabSelection(missionId, $"mission not visible on chosen job board after verification: chosenJob={chosenJob} visible={allmissions.Count}");
                         if (EzThrottler.Throttle("Reporting Current Missions"))
                         {
                             IceLogging.Verbose("We couldn't find the mission? So we're reporting back all visible missions currently", tag);

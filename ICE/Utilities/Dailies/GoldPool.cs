@@ -1,6 +1,7 @@
 using ECommons.GameHelpers;
 using ICE.Utilities.Cosmic_Helper;
 using System.Collections.Generic;
+using CosmicInfo = ICE.Utilities.Cosmic_Helper.CosmicHelper.CosmicInfo;
 
 namespace ICE.Utilities.Dailies;
 
@@ -15,6 +16,12 @@ namespace ICE.Utilities.Dailies;
 public static class GoldPool
 {
     public const uint FirstCrafter = 8, LastCrafter = 15; // CRP..CUL
+    /// <summary>The one Gold Completion decision: the mission, the job used to rank and execute it, and the board job that offered it.</summary>
+    public readonly record struct GoldCandidate(uint MissionId, uint Job, uint BoardJob);
+
+    public static int JobPriorityIndex(uint job) =>
+        C.JobPrio.IndexOf(job) is var index && index >= 0 ? index : int.MaxValue;
+
     public static IEnumerable<uint> Crafters => Enumerable.Range((int)FirstCrafter, (int)(LastCrafter - FirstCrafter + 1)).Select(j => (uint)j);
     public static bool IsCrafter(uint job) => job >= FirstCrafter && job <= LastCrafter;
 
@@ -32,7 +39,7 @@ public static class GoldPool
 
     /// <summary>A mission's pick group: its best class (a dual-class mission goes with its better class).</summary>
     public static int MissionRank(CosmicHelper.CosmicInfo m, IReadOnlySet<uint> crystals) =>
-        m.Jobs.Where(InPool).Select(j => ClassRank(j, crystals)).DefaultIfEmpty(2).Min();
+        ChooseJob(m, crystals) is var job && job != 0 ? ClassRank(job, crystals) : 2;
 
     /// <summary>Crafters with a soul crystal in their gearset.</summary>
     public static HashSet<uint> Crystals() => Crafters.Where(j => GearSetup.For(j).Contains("soul crystal")).ToHashSet();
@@ -42,18 +49,8 @@ public static class GoldPool
     /// try yet and isn't in a chain that starts at EX+.</summary>
     public static bool Wants(ulong cid, uint id, CosmicHelper.CosmicInfo m, IReadOnlySet<uint> crystals)
     {
-        if (m.Jobs.Count == 0 || !InPool(m.Jobs[0]) || m.IsMaster || UnsupportedMissions.Ids.Contains(id))
-            return false;
-        if (m.Jobs.Any(j => Player.GetLevel((Job)j) < m.Level))
-            return false;
-        if (CosmicHandler.MissionStatus(id) == CosmicHelper.Status.Gold || GoldRecord.Stopped(cid, id))
-            return false;
-        if (FishingUnavailable(cid, id, m))
-            return false;
-        if (NoFishPreset(id, m) && !Untried(cid, id)
-            && (NeedsFishPreset(cid, id, m) || DateTime.UtcNow - GoldRecord.LastMiss(cid, id) < FishLuckRetry))
-            return false;
-        return !IsCrafter(m.Jobs[0]) || crystals.Contains(m.Jobs[0]) || (Untried(cid, id) && !ExPlusChain(id));
+        var job = ChooseJob(m, crystals);
+        return job != 0 && WantedForJob(cid, id, m, crystals, job);
     }
 
     /// <summary>The whole chain a mission belongs to, first to last (one branch: the first next found).</summary>
@@ -183,16 +180,7 @@ public static class GoldPool
     /// <summary>Wanted, or a golded mission whose ungolded sequential is wanted (golding it again spawns that one).</summary>
     public static bool WantsOrSpawns(ulong cid, uint id, CosmicHelper.CosmicInfo m, IReadOnlySet<uint> crystals)
     {
-        if (Wants(cid, id, m, crystals))
-            return true;
-        if (CosmicHandler.MissionStatus(id) != CosmicHelper.Status.Gold || m.Jobs.Count == 0 || !InPool(m.Jobs[0]))
-            return false;
-        if (m.Jobs.Any(j => Player.GetLevel((Job)j) < m.Level) || GoldRecord.Stopped(cid, id))
-            return false;
-        // Re-golding a spawner with no fishing preset is luck again: not worth a window.
-        if (FishingUnavailable(cid, id, m) || NoFishPreset(id, m))
-            return false;
-        return SpawnsWanted(cid, id, crystals).Count > 0;
+        return ChooseWantedJob(cid, id, m, crystals) != 0;
     }
 
     // ---------- progress across every moon (Information panel, chat alert) ----------
@@ -207,6 +195,65 @@ public static class GoldPool
 
     /// <summary>Every class, crafters then gatherers (CRP..FSH).</summary>
     public static IEnumerable<uint> AllClasses => Enumerable.Range((int)FirstCrafter, 11).Select(j => (uint)j);
+
+    /// <summary>
+    /// Choose the one job used to qualify, rank and execute a mission. User JobPrio is authoritative; role/crystal
+    /// ordering only breaks ties or covers jobs missing from the list. A board-scoped call only chooses a job whose
+    /// board actually offered the mission.
+    /// </summary>
+    public static uint ChooseJob(CosmicInfo m, IReadOnlySet<uint> crystals, IReadOnlySet<uint>? offeredBy = null)
+    {
+        var jobs = m.Jobs.Where(j => InPool(j) && (offeredBy == null || offeredBy.Contains(j))).ToList();
+        jobs = jobs.Where(j => Player.GetLevel((Job)j) >= m.Level).ToList();
+        if (jobs.Count == 0)
+            return 0;
+
+        return jobs
+            .OrderBy(JobPriorityIndex)
+            .ThenBy(j => ClassRank(j, crystals))
+            .ThenByDescending(j => j == (uint)Player.Job)
+            .ThenBy(j => j)
+            .First();
+    }
+
+    private static bool WantedForJob(ulong cid, uint id, CosmicInfo m, IReadOnlySet<uint> crystals, uint job)
+    {
+        if (job == 0 || !m.Jobs.Contains(job) || !InPool(job) || Player.GetLevel((Job)job) < m.Level)
+            return false;
+        if (m.IsMaster || UnsupportedMissions.Ids.Contains(id))
+            return false;
+        if (CosmicHandler.MissionStatus(id) == CosmicHelper.Status.Gold || GoldRecord.Stopped(cid, id))
+            return false;
+        if (job == 18)
+        {
+            if (FishingUnavailable(cid, id, m))
+                return false;
+            if (NoFishPreset(id, m) && !Untried(cid, id)
+                && (NeedsFishPreset(cid, id, m) || DateTime.UtcNow - GoldRecord.LastMiss(cid, id) < FishLuckRetry))
+                return false;
+        }
+        return !IsCrafter(job) || crystals.Contains(job) || (Untried(cid, id) && !ExPlusChain(id));
+    }
+
+    /// <summary>The chosen job qualifies for this mission (or for re-golding its spawner), or zero.</summary>
+    public static uint ChooseWantedJob(ulong cid, uint id, CosmicInfo m, IReadOnlySet<uint> crystals, IReadOnlySet<uint>? offeredBy = null)
+    {
+        var job = ChooseJob(m, crystals, offeredBy);
+        if (job != 0 && WantedForJob(cid, id, m, crystals, job))
+            return job;
+        if (job == 0 || CosmicHandler.MissionStatus(id) != CosmicHelper.Status.Gold)
+            return 0;
+        if (job == 18 && (FishingUnavailable(cid, id, m) || NoFishPreset(id, m)))
+            return 0;
+        return SpawnsWanted(cid, id, crystals).Count > 0 ? job : 0;
+    }
+
+    /// <summary>The wanted candidate would actually gather (and therefore must pass the target job's GP check).</summary>
+    public static bool WantsGatherer(ulong cid, uint id, CosmicInfo m, IReadOnlySet<uint> crystals)
+    {
+        var job = ChooseWantedJob(cid, id, m, crystals);
+        return job != 0 && !IsCrafter(job);
+    }
 
     /// <summary>Per class (crafters and gatherers): its missions on every moon (criticals and provisionals included;
     /// Tool Mastery and ICE's unsupported list left out) and how many are golded. Cached for 5 seconds.</summary>

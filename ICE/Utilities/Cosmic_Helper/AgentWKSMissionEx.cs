@@ -1,4 +1,4 @@
-﻿using Dalamud.Plugin.Services;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.STD;
 using System.Runtime.InteropServices;
@@ -112,6 +112,14 @@ public static unsafe class AgentWKSMissionEx
 
         if (_jobIndexToClassJobId == null || agent == null || agent->Data == null) return -1;
         return agent->SelectedTab;
+    }
+
+    /// <summary>ClassJob ID (8–18) of the job tab the mission agent is actually pointing at, or -1.</summary>
+    public static int SelectedJobId()
+    {
+        var agent = AgentWKSMission.Instance();
+        if (_jobIndexToClassJobId == null || agent == null || agent->Data == null) return -1;
+        return _jobIndexToClassJobId(agent, (byte)agent->Data->SelectedJobIndex);
     }
 
     public static bool IsWKSAetheryteUnlocked(byte rowId)

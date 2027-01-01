@@ -1,4 +1,4 @@
-﻿using ECommons.GameHelpers;
+using ECommons.GameHelpers;
 using ICE.Utilities.Cosmic_Helper;
 
 namespace ICE.Utilities;
@@ -63,8 +63,10 @@ internal static class GpWait
 
     /// <summary>How long a gathering mission should wait before setting off: the refill minus the trip there (GP keeps
     /// coming back on the way), so it's about full on arrival.</summary>
-    public static TimeSpan WaitBeforeSetOff(CosmicHelper.CosmicInfo m)
+    public static TimeSpan WaitBeforeSetOff(CosmicHelper.CosmicInfo m, uint chosenJob = 0)
     {
+        if (chosenJob != 0 && !IsGatherer(chosenJob))
+            return TimeSpan.Zero;
         var left = Remaining();
         if (left > TimeSpan.Zero && Dailies.DailiesPlanner.DoLDistance(m) is { } yalms)
             left -= TimeSpan.FromSeconds(TravelStartSeconds + yalms / TravelYalmsPerSecond);
@@ -80,15 +82,24 @@ internal static class GpWait
     /// off (<paramref name="beforeTravel"/>: on a crafter, the estimate from the last reading) and at the accept, after
     /// the class change (read live).
     /// </summary>
-    public static bool? ReadyToAccept(uint missionId, bool beforeTravel = false)
+    public static bool? ReadyToAccept(uint missionId, bool beforeTravel = false, uint chosenJob = 0)
     {
-        if (!CosmicHelper.SheetMissionDict.TryGetValue(missionId, out var m) || !NeedsGp(m))
+        if (!CosmicHelper.SheetMissionDict.TryGetValue(missionId, out var m))
+            return true;
+        if (chosenJob != 0)
+        {
+            if (!IsGatherer(chosenJob))
+                return true;
+            if ((uint)Player.Job != chosenJob)
+                return false;
+        }
+        else if (!NeedsGp(m))
             return true;
         if (!IsGatherer((uint)Player.Job) && !beforeTravel)
             return true;
         if (IsGatherer((uint)Player.Job) && PlayerHelper.MaxGp() <= 0)
             return false; // just changed class: stats not read yet
-        var left = beforeTravel ? WaitBeforeSetOff(m) : Remaining();
+        var left = beforeTravel ? WaitBeforeSetOff(m, chosenJob) : Remaining();
         if (left <= TimeSpan.Zero)
         {
             _toldFor = 0;

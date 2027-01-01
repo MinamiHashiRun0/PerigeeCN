@@ -1,4 +1,4 @@
-﻿using ECommons.GameHelpers;
+using ECommons.GameHelpers;
 using ICE.Utilities.Conditions;
 using ICE.Utilities.Cosmic_Helper;
 using ICE.Utilities.Dailies;
@@ -119,8 +119,9 @@ internal static class GoldHop
         if (GpWait.Remaining() is var gp && gp > TimeSpan.Zero && gp < GpWait.HandBackAfter
             && DailiesMissionState.TryRead(out var gpBoards)
             && gpBoards.Values.SelectMany(jm => jm.Basic.Concat(jm.Provisional).Concat(jm.Sequential).Concat(jm.Critical))
-                .Any(id => CosmicHelper.SheetMissionDict.TryGetValue(id, out var gm) && GpWait.NeedsGp(gm)
-                    && (pool ? GoldPool.WantsOrSpawns(cid, id, gm, crystals) : Needed(cid, id, gm, false, crystals, job))))
+                .Any(id => CosmicHelper.SheetMissionDict.TryGetValue(id, out var gm)
+                    && (pool ? GoldPool.WantsGatherer(cid, id, gm, crystals)
+                        : GpWait.NeedsGp(gm) && Needed(cid, id, gm, false, crystals, job))))
         {
             if (EzThrottler.Throttle("Gold Completion: stay for GP", 60_000))
             {
@@ -284,7 +285,12 @@ internal static class GoldHop
     private static ConditionSoon.Item? BetterClashElsewhere(uint here, ConditionSoon.Item hereWindow,
         Dictionary<uint, List<KeyValuePair<uint, CosmicHelper.CosmicInfo>>> wanted, IReadOnlySet<uint> crystals)
     {
-        (int, int) Key(ConditionSoon.Item i) => (ConditionSoon.IsRare(i) ? 0 : 1, GoldPool.MissionRank(i.Mission, crystals));
+        (int, int, int) Key(ConditionSoon.Item i)
+        {
+            var job = GoldPool.ChooseJob(i.Mission, crystals);
+            return (ConditionSoon.IsRare(i) ? 0 : 1, GoldPool.JobPriorityIndex(job),
+                job == 0 ? 2 : GoldPool.ClassRank(job, crystals));
+        }
         var hereKey = Key(hereWindow);
         var horizon = DateTime.UtcNow + StayForWindow;
         var better = wanted.Where(g => g.Key != here)
