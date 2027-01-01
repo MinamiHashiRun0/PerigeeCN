@@ -21,15 +21,18 @@ if($LASTEXITCODE){throw 'Dispatch tests failed'}
 if($LASTEXITCODE){throw 'Localization failed'}
 & $Dotnet build "$PSScriptRoot\PerigeeCN.csproj" -c Release "-p:Hooks=$Hooks" "-p:Upstream=$Upstream" | Tee-Object -FilePath "$PSScriptRoot\obj\build.log" | Where-Object { $_ -notmatch 'warning ' }
 if($LASTEXITCODE){throw 'Build failed'}
+foreach($stale in 'PerigeeCN.dll','PerigeeCN.deps.json','PerigeeCN.json') {
+    if(Test-Path "$out\$stale"){Remove-Item -LiteralPath "$out\$stale" -Force}
+}
 [void][Reflection.Assembly]::LoadFrom("$Hooks\Mono.Cecil.dll")
 $a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$Upstream\Perigee.dll")
-$b=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$out\PerigeeCN.dll")
+$b=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$out\ICE.dll")
 try {
     if(Compare-Object $a.MainModule.Resources.Name $b.MainModule.Resources.Name){throw 'Resource mismatch'}
-    if($b.Name.Name -ne 'PerigeeCN' -or $b.Name.Version.ToString() -ne '2.0.1.8'){throw 'Unexpected build identity'}
-    $manifest = Get-Content "$out\PerigeeCN.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    if($b.Name.Name -ne 'ICE' -or $b.Name.Version.ToString() -ne '2.0.1.9'){throw 'Unexpected build identity'}
+    $manifest = Get-Content "$out\ICE.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     if($manifest.InternalName -ne 'ICE' -or $manifest.AssemblyVersion -ne $b.Name.Version.ToString()){throw 'Unexpected manifest identity'}
-    if(!($b.MainModule.GetType('PerigeeCnBridge.Bridge')) -or (Test-Path "$out\ICE.dll")){throw 'Bridge must be embedded'}
+    if(!($b.MainModule.GetType('PerigeeCnBridge.Bridge'))){throw 'Bridge must be embedded'}
     $plugins=@($b.MainModule.GetTypes()|Where-Object {$_.Interfaces.InterfaceType.FullName -contains 'Dalamud.Plugin.IDalamudPlugin'})
     if($plugins.Count -ne 1 -or $plugins[0].FullName -ne 'ICE.ICE'){throw 'Expected exactly one PG plugin entry point'}
     if(!($b.MainModule.GetType('ICE.CnFishing'))){throw 'Missing CN dispatch'}

@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0-windows8.0</TargetFramework>
-    <Version>2.0.1.8</Version>
+    <Version>2.0.1.9</Version>
     <DefineConstants>$(DefineConstants);PGCN_EMBEDDED</DefineConstants>
     <RootNamespace>ICE</RootNamespace>
-    <AssemblyName>PerigeeCN</AssemblyName>
+    <AssemblyName>ICE</AssemblyName>
     <PlatformTarget>x64</PlatformTarget>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
@@ -25,6 +25,6 @@
     <EmbeddedResource Include="..\ICE\Resources\**\*" Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\ICE\Sounds\Task_Completed.mp3" Link="Sounds\Task_Completed.mp3" />
     <None Include="..\ICE\Resources\Icon.png" Link="Resources\Icon.png" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="PerigeeCN.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="PerigeeCN.json" Link="ICE.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
