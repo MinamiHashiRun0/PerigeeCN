@@ -144,7 +144,10 @@ internal static class CnScCraft
             bool gained=PlayerHelper.GetItemCount(product,out var held) && held>initial;
             if (!gained && CosmicHandler.GetScore()<=score)
             {
-                if (now-since>2500) CnScNotebook.ExitStance();
+                if (now-since<1000) return false;
+                settleAt=0;
+                Svc.Log.Warning($"[PG/SC] 任务={id} 配方={recipe} 未检测到成品或评分增加，按制作失败或取消收尾");
+                Transition(Phase.Exit,"制作未产出成品，结束本批并复核任务评分");
                 return false;
             }
             if (settleAt==0) settleAt=now+200;
