@@ -20,6 +20,10 @@ public sealed class Bridge : IDalamudPlugin
             (p.InternalName=="ICE" && !(p.IsDev && p.Name=="Perigee CN - ICE Bridge")))))
             throw new InvalidOperationException("先停用原版 ICE 和 Perigee。");
 #endif
+#if PGCN_EMBEDDED
+        // The plugin embedded in PerigeeCN is the only ICE.* IPC provider. The standalone
+        // dev bridge exists only so MissFisher can see a loaded plugin named ICE; it must not
+        // register the same IPC a second time.
         try
         {
             Query("IsRunning",false); Query("CurrentState","Idle"); Query("CurrentMission",0u);
@@ -28,6 +32,7 @@ public sealed class Bridge : IDalamudPlugin
             Command<uint>("FlagMissionArea"); Command<string,bool>("ChangeSetting"); Command<string,int>("ChangeSettingAmount");
         }
         catch { Dispose(); throw; }
+#endif
     }
     private void Check(string name, ICallGateSubscriber legacy)
     {

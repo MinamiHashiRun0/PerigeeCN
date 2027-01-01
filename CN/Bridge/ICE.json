@@ -2,9 +2,9 @@
   "InternalName": "ICE",
   "Name": "Perigee CN - ICE Bridge",
   "Author": "Perigee CN local fork",
-  "Description": "空天姬兼容桥，转发 ICE 接口到 PerigeeCN，不运行原版 ICE，不读写其配置。必须停用原版 ICE。",
-  "Punchline": "Perigee CN 的 ICE 兼容接口，非原版 ICE。",
-  "AssemblyVersion": "1.0.0.0",
+  "Description": "空天姬兼容身份桥，只提供已加载的 ICE 插件标识；ICE.* 接口由 PerigeeCN 内置桥提供。不运行原版 ICE，不读写其配置。必须启用 PerigeeCN，并停用原版 ICE。",
+  "Punchline": "供 MissFisher 识别的前置身份桥，需要 Perigee CN 主插件。",
+  "AssemblyVersion": "1.0.0.1",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "LoadPriority": 0

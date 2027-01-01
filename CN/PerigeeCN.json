@@ -2,11 +2,11 @@
   "Author": "HeyKupo / ICE contributors / CN local fork",
   "Name": "Perigee CN（内置 ICE 兼容）",
   "InternalName": "PerigeeCN",
-  "AssemblyVersion": "2.0.1.6",
+  "AssemblyVersion": "2.0.1.7",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "LoadPriority": 0,
   "Punchline": "宇宙探索规划与任务管理，支持空天姬或 AutoHook。",
-  "Description": "非官方本地分支。/perigee 打开。内置 ICE 兼容接口，启用前停用原版 ICE、独立桥及原版 Perigee。钓鱼插件只启用一个。沿用 PerigeeCN 配置。GPLv3。",
+  "Description": "非官方本地分支。/perigee 打开。启用前停用原版 ICE 和原版 Perigee。使用 MissFisher 时还要加载并启用独立身份桥「Perigee CN - ICE Bridge」；ICE.* 接口由 PerigeeCN 内置转发，只启用这一个身份桥。钓鱼插件只启用一个。沿用 PerigeeCN 配置。GPLv3。",
   "Tags": ["宇宙探索", "Perigee", "MissFisher"]
 }
