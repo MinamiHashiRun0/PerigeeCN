@@ -29,7 +29,7 @@ $a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$Upstream\Perigee.dll")
 $b=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$out\ICE.dll")
 try {
     if(Compare-Object $a.MainModule.Resources.Name $b.MainModule.Resources.Name){throw 'Resource mismatch'}
-    if($b.Name.Name -ne 'ICE' -or $b.Name.Version.ToString() -ne '2.0.1.9'){throw 'Unexpected build identity'}
+    if($b.Name.Name -ne 'ICE' -or $b.Name.Version.ToString() -ne '2.0.1.10'){throw 'Unexpected build identity'}
     $manifest = Get-Content "$out\ICE.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     if($manifest.InternalName -ne 'ICE' -or $manifest.AssemblyVersion -ne $b.Name.Version.ToString()){throw 'Unexpected manifest identity'}
     if(!($b.MainModule.GetType('PerigeeCnBridge.Bridge'))){throw 'Bridge must be embedded'}

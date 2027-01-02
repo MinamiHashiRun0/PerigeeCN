@@ -205,10 +205,21 @@ namespace ICE.Scheduler.Tasks
                     foreach (var craft in mission.Crafts_Main)
                     {
                         PlayerHelper.GetItemCount(craft.Value.ItemId, out var reqAmount);
-                        if (reqAmount < craft.Value.RequiredAmount)
+                        // Master missions turned in for item count need the configured number of
+                        // finished items, not just the recipe sheet's minimum. Queue the whole
+                        // deficit in one Artisan call so it doesn't stand up after every item.
+                        var requiredAmount = craft.Value.RequiredAmount;
+                        if (mission.IsMaster &&
+                            craft.Key == mission.Crafts_Main.FirstOrDefault().Key &&
+                            C.MissionConfig.TryGetValue(mission.MissionId, out var missionConfig) &&
+                            missionConfig.TurninGoal == TurninState.Master_Items)
                         {
-                            // If you need less than what is necessary, this should change the count to be proper
-                            reqAmount = craft.Value.RequiredAmount - reqAmount;
+                            requiredAmount = Math.Max(requiredAmount, (int)missionConfig.Master_Items);
+                        }
+                        if (reqAmount < requiredAmount)
+                        {
+                            // Craft only the missing part of the current target.
+                            reqAmount = requiredAmount - reqAmount;
 
                             // Found an item that needs to be crafted. Time to check if you have enough of the material
                             var craftMaterial = ExcelHelper.RecipeSheet.GetRow(craft.Key).Ingredient[0].RowId;
